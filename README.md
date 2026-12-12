@@ -1,6 +1,6 @@
-﻿# PDF samenvoegen
+﻿# PDF-tool
 
-Een eenvoudige webtool om PDF-bestanden samen te voegen, die werkt zoals de miniatuurzijbalk in **Voorvertoning** (Preview) op de Mac.
+Een eenvoudige webtool om PDF-bestanden samen te voegen, te ondertekenen en in te vullen. Hij werkt zoals de miniatuurzijbalk in **Voorvertoning** (Preview) op de Mac.
 
 - Het **eerste** PDF-bestand dat je opent is de **bron**.
 - PDF's die je daarna in de zijbalk sleept (of toevoegt met **Toevoegen**), komen **achteraan** bij.
@@ -68,7 +68,7 @@ In **Edge en Chrome** onthoudt de tool welk bestand de bron is. **Bewaar** schri
 
 De [Informatiemanagement-tool](https://mmulder82.github.io/informatiemanagement-tool/) kan een PDF-bijlage direct in deze tool openen.
 
-- Achter een PDF-bijlage van een activiteit klik je op **PDF-tool**. Heeft de activiteit meerdere PDF's, dan kun je ook **PDF's samenvoegen** kiezen. Deze tool opent dan in een nieuw tabblad, met de PDF('s) al geladen.
+- Achter een PDF-bijlage van een activiteit of van een registratie bij Externe inhuur klik je op **Openen in PDF-tool**. Zijn er meerdere PDF's, dan kun je ook **PDF's samenvoegen** kiezen. Deze tool opent dan in een nieuw tabblad, met de PDF('s) al geladen.
 - Klaar met ondertekenen, invullen of samenvoegen? Klik op **Terugzetten**. De originele naam blijft staan; je kiest alleen een toevoeging, bijvoorbeeld *Contract - ondertekend*. De tool stelt zelf een toevoeging voor op basis van wat je hebt gedaan. Met de knoppen *ondertekend*, *ingevuld*, *samengevoegd* en *bewerkt* kies je met één klik een andere, of je typt zelf iets.
 - Het resultaat komt als nieuwe bijlage bij de activiteit. Het origineel blijft ongewijzigd.
 - **Bewaar** en **Bewaar als…** werken gewoon, als je het resultaat (ook) zelf ergens wilt bewaren.

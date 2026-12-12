@@ -1479,7 +1479,7 @@
     els.btnRedo.disabled = state.redo.length === 0;
     els.btnSave.disabled = n === 0;
     const name = sanitizeName(els.fileName.value) || 'Samengevoegd';
-    document.title = n ? `${state.dirty ? '• ' : ''}${name}.pdf – PDF samenvoegen` : 'PDF samenvoegen';
+    document.title = n ? `${state.dirty ? '• ' : ''}${name}.pdf – PDF-tool` : 'PDF-tool';
     updateLinkUi();
   }
 
@@ -1924,7 +1924,7 @@
     const created = src && safe(() => src.lib.getCreationDate());
     if (created) out.setCreationDate(created);
     out.setModificationDate(new Date());
-    out.setCreator('PDF samenvoegen');
+    out.setCreator('PDF-tool');
     const removed = stripActiveContent(out);
     return { bytes: await out.save(), removed, formIssues };
   }
