@@ -5,7 +5,7 @@
 
   const PDFJS_DIR = new URL('lib/pdfjs-dist/', document.baseURI).href;
   const PDFLIB_DIR = new URL('lib/pdf-lib/', document.baseURI).href;
-  const COLORS = ['#0a64d6', '#e8590c', '#2b8a3e', '#ae3ec9', '#c2255c', '#0c8599', '#b08800', '#5f3dc4'];
+  const COLORS = ['#0f6cbd', '#e8590c', '#2b8a3e', '#ae3ec9', '#c2255c', '#0c8599', '#b08800', '#5f3dc4'];
   const THUMB_W = 124, THUMB_H = 156;   // kader waarin een miniatuur past
   const VIEW_SCALE = 1.35;               // px per punt in de grote weergave (max.)
   const MAX_VIEW_PIXELS = 5e6;           // bovengrens per gerenderde pagina
