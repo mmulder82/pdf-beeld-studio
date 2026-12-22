@@ -33,6 +33,8 @@
     btnLockSigs: $('btnLockSigs'), btnReturn: $('btnReturn'),
     returnDialog: $('returnDialog'), returnName: $('returnName'), returnHint: $('returnHint'), returnSuffixes: $('returnSuffixes'),
     btnReturnOk: $('btnReturnOk'), btnReturnCancel: $('btnReturnCancel'), returnBase: $('returnBase'),
+    btnSearch: $('btnSearch'), searchBar: $('searchBar'), searchInput: $('searchInput'), searchCount: $('searchCount'),
+    searchNote: $('searchNote'), btnSearchPrev: $('btnSearchPrev'), btnSearchNext: $('btnSearchNext'), btnSearchClose: $('btnSearchClose'),
   };
 
   // Beveiliging: niet werken binnen een frame van een andere website (tegen clickjacking).
@@ -112,7 +114,7 @@
   const pagesWord = (n) => plural(n, 'pagina', "pagina's");
   const indexOf = (e) => state.entries.indexOf(e);
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
-  const markDirty = () => { state.dirty = true; updateToolbar(); };
+  const markDirty = () => { state.dirty = true; updateToolbar(); refreshSearch(); };
 
   function sanitizeName(s) {
     return String(s || '').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 180);
@@ -176,8 +178,7 @@
         e.w = own.width; e.h = own.height; layoutEntry(e);
       }
       if (kind === 'view' && file.hasForm && !e.formLoaded) {
-        e.formLoaded = true;
-        loadFormFields(e, page);
+        e.formLoaded = loadFormFields(e, page);
       }
       const totalRot = (page.rotate + rot) % 360;
       const unit = page.getViewport({ scale: 1, rotation: totalRot });
@@ -290,7 +291,8 @@
     e.formLayer = makeLayer('form-layer');
     e.annoLayer = makeLayer('anno-layer');
     e.thumbAnnoLayer = makeLayer('anno-layer');
-    v.append(e.formLayer, e.annoLayer);
+    e.hitLayer = makeLayer('hit-layer');   // gemarkeerde zoekresultaten
+    v.append(e.hitLayer, e.formLayer, e.annoLayer);
     frame.append(e.thumbAnnoLayer);
     byEl.set(t, e); byEl.set(v, e); byId.set(e.id, e);
     layoutEntry(e);
@@ -309,9 +311,10 @@
     e.viewEl.style.aspectRatio = `${w} / ${h}`;
     // px per PDF-punt: paginabreedte (100cqw) gedeeld door de breedte in punten.
     const pt = `calc(100cqw / ${Math.round(w * 1000) / 1000})`;
-    for (const layer of [e.formLayer, e.annoLayer, e.thumbAnnoLayer]) layer.style.setProperty('--pt', pt);
+    for (const layer of [e.hitLayer, e.formLayer, e.annoLayer, e.thumbAnnoLayer]) layer.style.setProperty('--pt', pt);
     repositionAnnos(e);
     positionFields(e);
+    positionHits(e);
   }
 
   /* ================= Ondertekenen, tekstvakken en formulieren ================= */
@@ -726,7 +729,8 @@
     for (const a of annots) {
       if (a.annotationType !== pdfjsLib.AnnotationType.WIDGET || !a.fieldName || a.hidden) continue;
       if (a.fieldType === 'Sig' || a.pushButton) continue;
-      const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect);
+      const [x1, y1] = vp.convertToViewportPoint(a.rect[0], a.rect[1]);
+      const [x2, y2] = vp.convertToViewportPoint(a.rect[2], a.rect[3]);
       const box = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
       if (box.w < 3 || box.h < 3) continue;
       fields.push({ a, box });
@@ -1320,6 +1324,298 @@
     placeSignature(sig);
   });
 
+  /* ================= Zoeken ================= */
+  // Zoekt in de tekst van de pagina's (pdf.js), in eigen tekstvakken en in formuliervelden. Hoofdletters en
+  // accenten tellen niet mee. Treffers staan in de basisruimte, zodat ze meedraaien met de pagina.
+  const search = {
+    timer: 0,
+    pendingFresh: false,   // er is getypt, maar er is nog niet gezocht
+    run: 0,             // volgnummer; een nieuwere zoekopdracht stopt de vorige
+    busy: false,
+    hits: new Map(),    // pagina -> treffers [{ rects, els }]
+    noText: 0,          // pagina's zonder doorzoekbare tekst (meestal scans)
+    active: null,       // { e, i }
+  };
+  const BREAK = '\u0001';   // regeleinde na een afbreekstreepje
+  const measureCtx = document.createElement('canvas').getContext('2d');
+
+  function foldText(s) {
+    return s.toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '')
+      .replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\u2018\u2019\u201b]/g, "'").replace(/[\u201c-\u201f]/g, '"')
+      .replace(/\s+/g, ' ');
+  }
+
+  // Een woord dat aan het eind van een regel is afgebroken ("informatie-" / "beheer") wordt ook gevonden.
+  function searchPattern(query) {
+    const q = foldText(query).trim();
+    if (!q) return null;
+    const parts = [...q].map((c) => (c === '-' ? `-${BREAK}?` : c.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&')));
+    return new RegExp(parts.join(`(?:-${BREAK})?`), 'g');
+  }
+
+  // Doorzoekbare tekst van één pagina, met per teken de plek waar het vandaan komt.
+  function pageText(e) {
+    const file = state.files.get(e.fileId);
+    if (!file.textIndex) file.textIndex = new Map();
+    let p = file.textIndex.get(e.pageIndex);
+    if (!p) {
+      p = buildPageText(file, e.pageIndex).catch((err) => {
+        console.warn('Tekst lezen mislukt', err);
+        return { text: '', from: [], items: [] };
+      });
+      file.textIndex.set(e.pageIndex, p);
+    }
+    return p;
+  }
+
+  async function buildPageText(file, pageIndex) {
+    const page = await file.pdf.getPage(pageIndex + 1);
+    const content = await page.getTextContent();
+    const vp = page.getViewport({ scale: 1 });
+    const unit = Math.hypot(vp.transform[0], vp.transform[1]) || 1;
+    const items = [], from = [];   // from: [item, positie] per teken van text
+    let text = '';
+    const add = (s, item, pos) => {
+      for (const c of s) {
+        if (c === ' ' && (!text || text.endsWith(' ') || text.endsWith(BREAK))) continue;
+        text += c;
+        for (let k = 0; k < c.length; k++) from.push([item, pos]);
+      }
+    };
+    for (const it of content.items) {
+      if (typeof it.str !== 'string') continue;
+      const m = pdfjsLib.Util.transform(vp.transform, it.transform);
+      const style = content.styles[it.fontName] || {};
+      const n = items.push({
+        str: it.str, m, w: it.width * unit, rtl: it.dir === 'rtl',
+        font: style.fontFamily || 'sans-serif', ascent: style.ascent > 0 ? clamp(style.ascent, 0.7, 1) : 0.85,
+      }) - 1;
+      let pos = 0;
+      for (const c of it.str) {
+        // Een zacht afbreekstreepje telt alleen aan het eind van een regel.
+        if (c !== '\u00ad') add(foldText(c), n, pos);
+        else if (it.hasEOL && pos === it.str.trimEnd().length - 1) add('-', n, pos);
+        pos += c.length;
+      }
+      if (it.hasEOL) {
+        if (/\p{L}-$/u.test(text)) add(BREAK, n, pos); else add(' ', n, pos);
+      }
+    }
+    return { text, from, items };
+  }
+
+  // Het vlak (basisruimte) van de tekens a..b van een stuk tekst.
+  function itemRect(it, a, b) {
+    measureCtx.font = `100px ${it.font}`;
+    const width = (s) => measureCtx.measureText(s).width;
+    const total = width(it.str) || 1;
+    let s = (width(it.str.slice(0, a)) / total) * it.w, t = (width(it.str.slice(0, b)) / total) * it.w;
+    if (it.rtl) [s, t] = [it.w - t, it.w - s];
+    const [a1, b1, a2, b2, x, y] = it.m;
+    const len = Math.hypot(a1, b1) || 1;
+    const ux = a1 / len, uy = b1 / len;   // leesrichting; (a2, b2) wijst omhoog en is één letterhoogte lang
+    const xs = [], ys = [];
+    for (const along of [s, t]) {
+      for (const up of [it.ascent, -0.22]) {
+        xs.push(x + ux * along + a2 * up);
+        ys.push(y + uy * along + b2 * up);
+      }
+    }
+    const left = Math.min(...xs), top = Math.min(...ys);
+    return { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top };
+  }
+
+  function findInText(e, idx, pattern) {
+    const hits = [];
+    for (const m of idx.text.matchAll(pattern)) {
+      const spans = new Map();   // item -> [begin, eind]
+      for (let k = m.index; k < m.index + m[0].length; k++) {
+        const [n, pos] = idx.from[k];
+        const str = idx.items[n].str;
+        if (pos >= str.length) continue;   // toegevoegd regeleinde
+        const end = pos + String.fromCodePoint(str.codePointAt(pos)).length;
+        const span = spans.get(n);
+        if (span) span[1] = Math.max(span[1], end); else spans.set(n, [pos, end]);
+      }
+      const rects = [...spans].map(([n, [a, b]]) => itemRect(idx.items[n], a, b))
+        .filter((r) => r.x < e.w && r.y < e.h && r.x + r.w > 0 && r.y + r.h > 0);   // buiten de pagina is onzichtbaar
+      if (rects.length) hits.push({ rects });
+    }
+    return hits;
+  }
+
+  const fieldText = (ctl) => {
+    if (ctl.matches('select')) return Array.from(ctl.selectedOptions, (o) => o.text).join(' ');
+    return ctl.matches('textarea, input[type=text]') ? ctl.value : '';
+  };
+
+  async function searchPage(e, pattern) {
+    const idx = await pageText(e);
+    const file = state.files.get(e.fileId);
+    if (file && file.hasForm) {
+      if (!e.formLoaded) e.formLoaded = file.pdf.getPage(e.pageIndex + 1).then((page) => loadFormFields(e, page));
+      try { await e.formLoaded; } catch (err) { console.warn(err); }
+    }
+    const has = (s) => foldText(s).search(pattern) >= 0;
+    const hits = findInText(e, idx, pattern);
+    for (const x of e.fieldEls) if (has(fieldText(x.ctl))) hits.push({ rects: [x.f.box] });
+    for (const it of e.annos) if (it.type === 'text' && has(it.text)) hits.push({ rects: [{ x: it.x, y: it.y, w: it.w, h: it.h }] });
+    return { hits, noText: !idx.text.trim() };
+  }
+
+  // fresh: nieuwe zoekterm, dus naar de eerste treffer vanaf de huidige pagina springen.
+  async function runSearch(fresh) {
+    clearTimeout(search.timer);
+    search.pendingFresh = false;
+    const run = ++search.run;
+    const pattern = els.searchBar.hidden ? null : searchPattern(els.searchInput.value);
+    const prev = search.active;
+    if (fresh || !pattern) { clearHits(); search.active = null; }
+    search.busy = !!pattern;
+    if (!pattern) { updateSearchUi(); return; }
+    const list = state.entries;
+    for (const e of [...search.hits.keys()]) if (!list.includes(e)) setHits(e, []);
+    if (prev && !list.includes(prev.e)) search.active = null;
+    const start = Math.max(0, indexOf(prev && list.includes(prev.e) ? prev.e : state.current || list[0]));
+    let noText = 0, lastUi = 0;
+    for (let k = 0; k < list.length; k++) {
+      const e = list[(start + k) % list.length];
+      const res = await searchPage(e, pattern);
+      if (run !== search.run) return;
+      if (res.noText) noText++;
+      setHits(e, res.hits);
+      if (search.active && search.active.e === e) {
+        if (res.hits.length) search.active.i = Math.min(search.active.i, res.hits.length - 1);
+        else search.active = null;
+        markActiveHit();
+      }
+      if (fresh && !search.active && res.hits.length) activateHit(e, 0);
+      if (performance.now() - lastUi > 150) { lastUi = performance.now(); updateSearchUi(); }
+    }
+    search.noText = noText;
+    search.busy = false;
+    updateSearchUi();
+  }
+
+  // Na een wijziging in de pagina's of in ingevulde tekst: opnieuw zoeken, zonder te verspringen.
+  function refreshSearch() {
+    if (els.searchBar.hidden || !els.searchInput.value.trim()) return;
+    // Wacht er al een nieuwe zoekterm? Dan die gewoon laten starten.
+    if (search.pendingFresh) return;
+    clearTimeout(search.timer);
+    search.timer = setTimeout(() => runSearch(false), 200);
+  }
+
+  function setHits(e, hits) {
+    if (hits.length) search.hits.set(e, hits); else search.hits.delete(e);
+    const boxes = [];
+    for (const h of hits) {
+      h.els = h.rects.map(() => {
+        const d = document.createElement('div');
+        d.className = 'hit';
+        return d;
+      });
+      boxes.push(...h.els);
+    }
+    e.hitLayer.replaceChildren(...boxes);
+    positionHits(e);
+    // Aantal treffers bij de miniatuur.
+    const old = e.thumbEl.querySelector('.hit-count');
+    if (old) old.remove();
+    if (hits.length) {
+      const b = document.createElement('span');
+      b.className = 'hit-count';
+      b.textContent = String(hits.length);
+      b.title = plural(hits.length, 'zoekresultaat', 'zoekresultaten');
+      e.numEl.after(b);
+    }
+  }
+
+  function positionHits(e) {
+    for (const h of search.hits.get(e) || []) h.rects.forEach((r, i) => placeBox(e, h.els[i], r, 0));
+  }
+
+  function clearHits() {
+    for (const e of [...search.hits.keys()]) setHits(e, []);
+  }
+
+  function markActiveHit() {
+    for (const el of els.pages.querySelectorAll('.hit.active')) el.classList.remove('active');
+    const h = search.active && (search.hits.get(search.active.e) || [])[search.active.i];
+    if (h) for (const el of h.els) el.classList.add('active');
+    return h;
+  }
+
+  function activateHit(e, i) {
+    search.active = { e, i };
+    const h = markActiveHit();
+    updateSearchUi();
+    if (!h) return;
+    e.thumbEl.scrollIntoView({ block: 'nearest' });
+    if (!els.viewer.clientHeight) return;   // smal scherm: alleen miniaturen
+    const vr = els.viewer.getBoundingClientRect(), r = h.els[0].getBoundingClientRect();
+    if (r.top >= vr.top + 70 && r.bottom <= vr.bottom - 40) return;   // al goed in beeld (onder de zoekbalk)
+    const delta = r.top + r.height / 2 - (vr.top + vr.height * 0.4);
+    els.viewer.scrollTo({
+      top: els.viewer.scrollTop + delta,
+      behavior: Math.abs(delta) > vr.height * 2 ? 'auto' : scrollBehavior,
+    });
+  }
+
+  const allHits = () => state.entries.flatMap((e) => (search.hits.get(e) || []).map((_, i) => ({ e, i })));
+  const activeIndex = (all) => (search.active ? all.findIndex((x) => x.e === search.active.e && x.i === search.active.i) : -1);
+
+  function stepHit(delta) {
+    if (search.pendingFresh) { runSearch(true); return; }   // Enter vlak na het typen
+    const all = allHits();
+    if (!all.length) return;
+    const cur = activeIndex(all);
+    const next = cur < 0 ? (delta > 0 ? 0 : all.length - 1) : (cur + delta + all.length) % all.length;
+    activateHit(all[next].e, all[next].i);
+  }
+
+  function updateSearchUi() {
+    const all = allHits();
+    const term = els.searchInput.value.trim();
+    const none = !!term && !search.busy && !all.length;
+    let text = '';
+    const cur = activeIndex(all);
+    if (term && all.length) text = (cur < 0 ? `${all.length} gevonden` : `${cur + 1} van ${all.length}`) + (search.busy ? '…' : '');
+    else if (term) text = search.busy ? 'Zoeken…' : 'Geen resultaten';
+    if (els.searchCount.textContent !== text) els.searchCount.textContent = text;
+    els.searchCount.classList.toggle('none', none);
+    els.btnSearchPrev.disabled = els.btnSearchNext.disabled = !all.length;
+    let note = '';
+    if (term && !search.busy && search.noText) {
+      note = search.noText === state.entries.length
+        ? 'Deze PDF bevat geen doorzoekbare tekst. Waarschijnlijk is het een scan.'
+        : `${pagesWord(search.noText)} zonder doorzoekbare tekst (bijvoorbeeld een scan).`;
+    }
+    els.searchNote.textContent = note;
+    els.searchNote.hidden = !note;
+  }
+
+  function openSearch() {
+    if (!state.entries.length) return;
+    closeSigMenu();
+    if (els.searchBar.hidden) {
+      els.searchBar.hidden = false;
+      els.body.classList.add('searching');
+      els.btnSearch.setAttribute('aria-expanded', 'true');
+      if (els.searchInput.value.trim()) runSearch(true); else updateSearchUi();
+    }
+    els.searchInput.focus();
+    els.searchInput.select();
+  }
+
+  function closeSearch() {
+    if (els.searchBar.hidden) return;
+    els.searchBar.hidden = true;
+    els.body.classList.remove('searching');
+    els.btnSearch.setAttribute('aria-expanded', 'false');
+    runSearch(false);   // zonder zichtbare balk: treffers opruimen
+  }
+
   /* ================= Bestanden laden ================= */
   let loadChain = Promise.resolve();
   // `list` mag een FileList, array of een Promise daarvan zijn; de volgorde van aanbieden blijft behouden.
@@ -1441,6 +1737,7 @@
     updateSelection();
     renderLegend();
     updateCurrent(true);
+    refreshSearch();
   }
 
   function updateSelection() {
@@ -1721,6 +2018,7 @@
     state.activeAnno = null;
     editing = null;
     closeSigMenu();
+    closeSearch();
     state.undo = []; state.redo = [];
     state.dirty = false;
     els.thumbs.replaceChildren();
@@ -2189,6 +2487,15 @@
     if (mod && !ev.altKey && key.toLowerCase() === 'o') { ev.preventDefault(); openPicker(); return; }
     if (!hasDoc) return;
     if (mod && !ev.altKey && key.toLowerCase() === 's') { ev.preventDefault(); save(ev.shiftKey); return; }
+    if (mod && !ev.altKey && !ev.shiftKey && key.toLowerCase() === 'f') { ev.preventDefault(); openSearch(); return; }
+    if (!els.searchBar.hidden && (key === 'F3' || (mod && !ev.altKey && key.toLowerCase() === 'g'))) {
+      ev.preventDefault(); stepHit(ev.shiftKey ? -1 : 1); return;
+    }
+    if (els.searchBar.contains(ev.target)) {   // Delete en pijltjes horen hier niets met de pagina's te doen
+      if (key === 'Escape') { ev.preventDefault(); closeSearch(); els.thumbs.focus({ preventScroll: true }); }
+      else if (key === 'Enter' && ev.target === els.searchInput) { ev.preventDefault(); stepHit(ev.shiftKey ? -1 : 1); }
+      return;
+    }
     if (inField) {
       // Enter sluit alleen een gewoon tekstveld af; in tekstvakken en meerregelige velden is het een nieuwe regel.
       const singleLine = ev.target.matches('input:not([type=checkbox]):not([type=radio])');
@@ -2207,6 +2514,7 @@
       if (nudge) { ev.preventDefault(); nudgeAnno(e, it, nudge[0], nudge[1]); return; }
     }
 
+    if (key === 'Escape' && !els.searchBar.hidden) { closeSearch(); return; }
     if (mod && key.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
     if (mod && key.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
     if (mod && key.toLowerCase() === 'a') { ev.preventDefault(); selectAll(); return; }
@@ -2240,6 +2548,15 @@
   els.btnRedo.addEventListener('click', redo);
   els.btnSave.addEventListener('click', () => save(false));
   els.btnSaveAs.addEventListener('click', () => save(true));
+  els.btnSearch.addEventListener('click', () => { if (els.searchBar.hidden) openSearch(); else closeSearch(); });
+  els.btnSearchPrev.addEventListener('click', () => stepHit(-1));
+  els.btnSearchNext.addEventListener('click', () => stepHit(1));
+  els.btnSearchClose.addEventListener('click', () => { closeSearch(); els.btnSearch.focus(); });
+  els.searchInput.addEventListener('input', () => {
+    clearTimeout(search.timer);
+    search.pendingFresh = true;
+    search.timer = setTimeout(() => runSearch(true), 150);
+  });
   els.btnClose.addEventListener('click', () => closeDocument(false));
   els.fileName.addEventListener('input', () => { state.dirty = state.dirty || state.entries.length > 0; updateToolbar(); });
   els.fileName.addEventListener('blur', () => { els.fileName.value = sanitizeName(els.fileName.value) || 'Samengevoegd'; updateToolbar(); });

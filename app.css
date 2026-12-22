@@ -107,7 +107,7 @@ a.btn-big{text-decoration:none}
 .load-error{color:var(--danger);font-weight:600;margin-top:16px}
 
 /* Workspace */
-.workspace{flex:1;min-width:0;display:grid;grid-template-columns:204px 1fr}
+.workspace{position:relative;flex:1;min-width:0;display:grid;grid-template-columns:204px 1fr}
 .sidebar{
   background:var(--sidebar); border-right:1px solid var(--border); overflow-y:auto; overflow-x:hidden;
   user-select:none; -webkit-user-select:none; display:flex; flex-direction:column;
@@ -167,6 +167,21 @@ a.btn-big{text-decoration:none}
   font-variant-numeric:tabular-nums; pointer-events:none; opacity:0; transition:opacity .25s;
 }
 .page-indicator.show{opacity:1}
+
+/* ---------- Zoeken ---------- */
+.search-bar{
+  position:absolute;top:12px;right:24px;z-index:4;width:min(400px,calc(100% - 252px));padding:6px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--border);box-shadow:0 8px 28px rgba(0,0,0,.18);
+}
+.search-row{display:flex;align-items:center;gap:2px}
+.search-row .text-input{flex:1;min-width:0;width:auto;height:32px}
+.search-count{padding:0 8px;color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.search-count:empty{display:none}
+.search-count.none{color:var(--danger)}
+.search-note{margin:6px 6px 2px;color:var(--muted);font-size:12px}
+.hit{position:absolute;border-radius:2px;background:rgba(255,213,0,.45);mix-blend-mode:multiply}
+.hit.active{background:rgba(255,140,0,.6);box-shadow:0 0 0 2px rgba(214,96,0,.95)}
+.hit-count{min-width:16px;padding:0 5px;border-radius:8px;background:#ffd84d;color:#3d2f00;font-weight:700;font-size:10.5px;line-height:15px;text-align:center}
 
 /* ---------- Handtekeningen, tekstvakken en formuliervelden ---------- */
 /* De pagina is een "container": 100cqw is de paginabreedte. --pt (px per PDF-punt) wordt per laag gezet. */
@@ -323,17 +338,19 @@ select.field-ctl{padding:0}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* Gekoppeld (met Terugzetten) is de werkbalk breder: labels eerder verbergen. */
-@media (max-width: 1240px){
+@media (max-width: 1360px){
   body.linked .tb-btn:not(.primary) .lbl{display:none}
   body.linked .tb-btn:not(.primary){padding:0 7px}
 }
-@media (max-width: 980px){
+@media (max-width: 1200px){
   .tb-btn:not(.primary) .lbl{display:none}
   .tb-btn:not(.primary){padding:0 7px}
 }
 @media (max-width: 760px){
-  .workspace{grid-template-columns:1fr}
+  .workspace{grid-template-columns:minmax(0,1fr)}
   .viewer-wrap{display:none}
+  .searching .workspace{grid-template-rows:auto minmax(0,1fr)}
+  .search-bar{position:static;width:auto;border-width:0 0 1px;border-radius:0;box-shadow:none;padding:8px 12px}
   .sidebar{border-right:0}
   .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;padding:12px}
   .thumb.drop-before::before{left:-4px;right:auto;top:10px;bottom:10px;width:3px;height:auto}
@@ -343,9 +360,12 @@ select.field-ctl{padding:0}
   .toolbar{padding:0 8px}
 }
 @media (max-width: 520px){
-  .brand-icon{display:none}
+  .has-doc .brand,.brand-icon{display:none}
+  .has-doc .actions{flex:1;justify-content:space-between}
   .tb-btn.primary .lbl{display:none}
   .tb-btn.primary{padding:0 9px}
+  .toolbar .tb-btn:not(.primary){padding:0 3px}
+  .tb-sep{display:none}
   .dropzone{padding:32px 18px 24px}
 }
 @media (prefers-reduced-motion: reduce){

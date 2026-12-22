@@ -7,6 +7,7 @@ Een eenvoudige webtool om PDF-bestanden samen te voegen, te ondertekenen en in t
 - Pagina's kun je daarna verslepen, draaien en verwijderen.
 - Met **Onderteken** zet je je handtekening op een pagina. Je handtekening wordt lokaal in je browser bewaard.
 - Met **Tekst** vul je een PDF in, ook als het geen echt formulier is. Echte formuliervelden kun je direct invullen.
+- Met **Zoeken** vind je tekst in alle pagina's, ook als je meerdere PDF's hebt samengevoegd.
 - Met **Bewaar** werk je het originele bronbestand bij, net als in Voorvertoning (in Edge en Chrome). Met **Bewaar als…** maak je een nieuw bestand.
 
 Alles gebeurt in je eigen browser. Bestanden worden nergens naartoe geüpload.
@@ -29,6 +30,7 @@ Alles gebeurt in je eigen browser. Bestanden worden nergens naartoe geüpload.
 | Tekst aanpassen | Klik nog eens op het tekstvak (of dubbelklik); met A− / A+ en ● wijzig je grootte en kleur |
 | Handtekening of tekst verwijderen | Selecteren en Delete, of ✕ |
 | Formulier invullen | Klik in de lichtblauwe velden |
+| Zoeken | **Zoeken** of Ctrl/⌘+F. Enter gaat naar het volgende resultaat, Shift+Enter naar het vorige, Esc sluit |
 | Bewaren in het origineel | **Bewaar** of Ctrl/⌘+S |
 | Bewaren als nieuw bestand | **Bewaar als…** of Ctrl/⌘+Shift+S |
 
@@ -51,6 +53,16 @@ Goed om te weten:
 - Dit is een **afbeelding van je handtekening**, net als in Voorvertoning. Het is geen digitale handtekening met een certificaat. Waar een gekwalificeerde elektronische handtekening nodig is, gebruik je de daarvoor bedoelde dienst van de organisatie.
 - Tekst gebruikt het standaardlettertype Helvetica. Letters buiten het West-Europese tekenbereik (bijvoorbeeld ő of Chinese tekens) worden een vraagteken.
 - Ondertekenen en tekst toevoegen kan alleen in een breed venster, waar de grote paginaweergave zichtbaar is.
+
+## Zoeken
+
+Klik op **Zoeken** of druk op Ctrl/⌘+F en typ een woord of een stuk van een zin. Alle treffers worden geel gemarkeerd, de treffer waar je bent oranje. Bij de miniaturen zie je hoeveel treffers er op elke pagina staan.
+
+- Hoofdletters en accenten maken niet uit: *financien* vindt ook *Financiën*.
+- Een woord dat aan het eind van een regel is afgebroken, wordt ook gevonden.
+- Er wordt ook gezocht in de tekst die je zelf hebt toegevoegd en in ingevulde formuliervelden.
+- De markeringen zijn alleen om te zoeken en komen niet in het bewaarde bestand.
+- Een scan is een plaatje. Daarin kan de tool alleen zoeken als de scanner er een tekstlaag aan heeft toegevoegd. De tool meldt het als er pagina's zonder doorzoekbare tekst zijn.
 
 ## Opslaan naar het originele bestand
 
@@ -126,4 +138,4 @@ Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de
 - Titel, auteur en onderwerp van het bronbestand worden overgenomen.
 - Op een smal scherm (telefoon) zie je alleen het miniatuuroverzicht; slepen van pagina's werkt daar niet met aanraken.
 - Bijlagen die in een PDF zijn ingesloten (paperclip-annotaties) gaan wel mee naar het resultaat.
-- Sommige Aziatische tekst kan in de voorvertoning verkeerd worden getoond. In het samengevoegde bestand is die tekst gewoon goed.
+- Sommige Aziatische tekst kan in de voorvertoning verkeerd worden getoond. In het samengevoegde bestand is die tekst gewoon goed. Zoeken in die tekst kan ook onvolledig zijn.

@@ -56,6 +56,10 @@
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c2.2-2.6 3.8-8 6-8 1.6 0 .4 6.5 2.6 6.5 1.8 0 2.6-3.5 4.2-3.5 1.3 0 1.2 2.6 3.2 2.6"/><path d="M3 20.5h18"/></svg>
       <span class="lbl">Onderteken</span>
     </button>
+    <button class="tb-btn" id="btnSearch" type="button" title="Zoek in de tekst (Ctrl/⌘+F)" aria-expanded="false" aria-controls="searchBar">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <span class="lbl">Zoeken</span>
+    </button>
     <span class="tb-sep" aria-hidden="true"></span>
     <button class="tb-btn icon-only" id="btnUndo" type="button" title="Herstel (Ctrl/⌘+Z)" aria-label="Herstel">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
@@ -120,6 +124,22 @@
   </section>
 
   <section class="workspace doc-only" id="workspace">
+    <div class="search-bar" id="searchBar" role="search" hidden>
+      <div class="search-row">
+        <input id="searchInput" class="text-input" type="text" enterkeyhint="search" placeholder="Zoek in deze PDF" aria-label="Zoek in deze PDF" spellcheck="false" autocomplete="off" maxlength="200">
+        <span class="search-count" id="searchCount" role="status" aria-live="polite"></span>
+        <button class="tb-btn icon-only" id="btnSearchPrev" type="button" title="Vorige (Shift+Enter)" aria-label="Vorig resultaat" disabled>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+        </button>
+        <button class="tb-btn icon-only" id="btnSearchNext" type="button" title="Volgende (Enter)" aria-label="Volgend resultaat" disabled>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <button class="tb-btn icon-only" id="btnSearchClose" type="button" title="Zoeken sluiten (Esc)" aria-label="Zoeken sluiten">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="search-note" id="searchNote" role="status" hidden></p>
+    </div>
     <aside class="sidebar" id="sidebar" aria-label="Pagina's">
       <div class="thumbs" id="thumbs" role="listbox" aria-multiselectable="true" aria-label="Paginaminiaturen" tabindex="0"></div>
       <button type="button" class="append-zone" id="appendZone">
