@@ -100,7 +100,7 @@ De [Informatiemanagement-tool](https://mmulder82.github.io/informatiemanagement-
 - Klaar met ondertekenen, invullen of samenvoegen? Klik op **Terugzetten**. De originele naam blijft staan; je kiest alleen een toevoeging, bijvoorbeeld *Contract - ondertekend*. De tool stelt zelf een toevoeging voor op basis van wat je hebt gedaan. Met de knoppen *ondertekend*, *ingevuld*, *samengevoegd*, *bijgesneden* en *bewerkt* kies je met één klik een andere, of je typt zelf iets.
 - Het resultaat komt als nieuwe bijlage bij de activiteit. Het origineel blijft ongewijzigd.
 - **Bewaar** en **Bewaar als…** werken gewoon, als je het resultaat (ook) zelf ergens wilt bewaren.
-- De koppeling werkt alleen tussen tools op **hetzelfde websiteadres**, bijvoorbeeld `https://<gebruikersnaam>.github.io/pdf-tool/` en `https://<gebruikersnaam>.github.io/informatiemanagement-tool/`. Berichten van andere websites of van andere vensters dan het venster dat deze tool opende, worden genegeerd. Zo kan geen andere website je een PDF laten ondertekenen en het resultaat ophalen.
+- De koppeling werkt alleen tussen tools op **hetzelfde websiteadres**, bijvoorbeeld `https://<gebruikersnaam>.github.io/pdf-beeld-studio/` en `https://<gebruikersnaam>.github.io/informatiemanagement-tool/`. Berichten van andere websites of van andere vensters dan het venster dat deze tool opende, worden genegeerd. Zo kan geen andere website je een PDF laten ondertekenen en het resultaat ophalen.
 - De bestanden gaan rechtstreeks van het ene tabblad naar het andere, in je eigen browser. Er wordt niets geüpload.
 
 ## Op GitHub Pages zetten
@@ -117,11 +117,11 @@ lib/           pdf.js en pdf-lib (zie lib/VERSIES.md)
 README.md      deze uitleg
 ```
 
-1. Maak op GitHub een nieuwe repository aan (bijvoorbeeld `pdf-samenvoegen`).
+1. Maak op GitHub een nieuwe repository aan (bijvoorbeeld `pdf-beeld-studio`).
 2. Upload **alle** bestanden en de map `lib` naar de hoofdmap van de repository. Via de website kan dat door ze naar **Add file → Upload files** te slepen. Het bestand `.nojekyll` is in Windows Verkenner soms verborgen; het is niet strikt nodig.
 3. Ga naar **Settings → Pages**.
 4. Kies bij **Source** voor **Deploy from a branch**, branch **main**, map **/ (root)**, en klik op **Save**.
-5. Na een minuut staat de tool op `https://<gebruikersnaam>.github.io/pdf-samenvoegen/`.
+5. Na een minuut staat de tool op `https://<gebruikersnaam>.github.io/pdf-beeld-studio/`.
 
 Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de tool moet via een webadres (https) worden geopend.
 
