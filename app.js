@@ -3,7 +3,7 @@
 import {
   IMAGE_ACCEPT, canWriteWebp, createCropper, encodeImage, extOf, isImageFile, mimeOf, pageSize, readImage, saveExt,
   stripImageExt, unrotateRect,
-} from './beeld.js?v=2026-12-23';   // versie gelijk houden aan index.html
+} from './beeld.js?v=2026-12-23b';   // versie gelijk houden aan index.html
 
 (async () => {
   'use strict';
@@ -41,6 +41,7 @@ import {
     btnSearch: $('btnSearch'), searchBar: $('searchBar'), searchInput: $('searchInput'), searchCount: $('searchCount'),
     searchNote: $('searchNote'), btnSearchPrev: $('btnSearchPrev'), btnSearchNext: $('btnSearchNext'), btnSearchClose: $('btnSearchClose'),
     btnCrop: $('btnCrop'), cropBar: $('cropBar'), cropSize: $('cropSize'), btnCropOk: $('btnCropOk'), btnCropCancel: $('btnCropCancel'),
+    btnRedact: $('btnRedact'), redactBar: $('redactBar'), btnRedactDone: $('btnRedactDone'), btnRedactHits: $('btnRedactHits'), chipRedact: $('chipRedact'),
     actions: $('actions'), titleExt: $('titleExt'), returnExt: $('returnExt'), chipCrop: $('chipCrop'),
     formatDialog: $('formatDialog'), formatSelect: $('formatSelect'), btnFormatOk: $('btnFormatOk'), btnFormatCancel: $('btnFormatCancel'),
   };
@@ -81,6 +82,7 @@ import {
     current: null,        // pagina die in beeld is in de grote weergave
     sourceId: null,
     sourceHandle: null,   // verwijzing naar het bronbestand op schijf (alleen Edge/Chrome)
+    redactTarget: null,   // bestand waarin de gelakte versie is bewaard; daar mag Bewaar wel in terugschrijven
     imageExt: null,       // is de bron een plaatje: het bestandstype waarin we bewaren ('jpg', 'png', …), of 'pdf'
     undo: [], redo: [],
     dirty: false,
@@ -110,7 +112,10 @@ import {
   const docName = () => (isImageDoc() ? nameWithoutExt(els.fileName.value) : sanitizeName(els.fileName.value)) || defaultName();
   const defaultName = () => (isImageDoc() ? 'Plaatje' : 'Samengevoegd');
   // Komen naam en bestandstype overeen met het bronbestand? Dan schrijft Bewaar terug naar het origineel.
+  // Een gelakte versie nooit vanzelf over het origineel heen: wat gelakt is, komt niet terug.
+  const hasRedactions = () => state.entries.some((e) => e.annos.some((it) => it.type === 'redact'));
   const savesToOriginal = () => !!state.sourceHandle &&
+    (!hasRedactions() || state.sourceHandle === state.redactTarget) &&
     nameWithoutExt(state.sourceHandle.name) === docName() &&
     (extOf(state.sourceHandle.name) || 'pdf').toLowerCase() === docExt().toLowerCase();
 
@@ -415,18 +420,20 @@ import {
       inner.src = it.src;
       inner.alt = 'Handtekening';
       inner.draggable = false;
-    } else {
+    } else if (it.type === 'text') {
       inner = document.createElement('div');
       inner.textContent = it.text;
       inner.style.fontSize = ptExpr(it.size);
       inner.style.color = it.color;
     }
-    inner.className = 'anno-inner';
-    box.append(inner);
+    if (inner) {
+      inner.className = 'anno-inner';
+      box.append(inner);
+    }
     if (interactive) {
       box.dataset.id = String(it.id);
       box.setAttribute('role', 'group');
-      box.setAttribute('aria-label', it.type === 'sig' ? 'Handtekening' : `Tekstvak: ${it.text}`);
+      box.setAttribute('aria-label', { sig: 'Handtekening', redact: 'Gelakt vlak' }[it.type] || `Tekstvak: ${it.text}`);
       const tools = document.createElement('div');
       tools.className = 'anno-tools';
       if (it.type === 'text') {
@@ -439,7 +446,7 @@ import {
       }
       tools.append(toolBtn('✕', 'Verwijderen', 'delete'));
       box.append(tools);
-      if (it.type === 'sig') {
+      if (it.type !== 'text') {
         const h = document.createElement('div');
         h.className = 'anno-handle';
         h.title = 'Sleep om groter of kleiner te maken';
@@ -450,15 +457,18 @@ import {
     return { box, inner };
   }
 
+  // Gelakte vlakken liggen altijd bovenop, op het scherm en in het bewaarde bestand.
+  const drawOrder = (annos) => [...annos.filter((it) => it.type !== 'redact'), ...annos.filter((it) => it.type === 'redact')];
+
   function refreshThumbAnnos(e) {
-    e.thumbAnnoLayer.replaceChildren(...e.annos.map((it) => buildAnnoEl(e, it, false).box));
+    e.thumbAnnoLayer.replaceChildren(...drawOrder(e.annos).map((it) => buildAnnoEl(e, it, false).box));
   }
 
   function renderAnnos(e) {
     if (editing) finishEditing();   // eerst de getypte tekst vastleggen, anders gaat die verloren
     e.annoEls = new Map();
     const boxes = [];
-    for (const it of e.annos) {
+    for (const it of drawOrder(e.annos)) {
       const v = buildAnnoEl(e, it, true);
       if (state.activeAnno && state.activeAnno.it === it) v.box.classList.add('active');
       e.annoEls.set(it.id, v);
@@ -532,6 +542,7 @@ import {
   // Voeg een item toe, rechtop en gecentreerd in het zichtbare deel van de pagina. cw/ch in punten.
   function addAnno(e, it, cw, ch) {
     finishEditing();
+    stopRedacting();
     const [Wv, Hv] = viewDims(e);
     const [cx, cy] = visibleCenter(e);
     const w = Math.min(cw, Wv), h = Math.min(ch, Hv);
@@ -680,7 +691,12 @@ import {
     const [Wv, Hv] = viewDims(e);
     const dx = dxp / d.px, dy = dyp / d.px;
     let vr;
-    if (d.resize) {
+    if (d.resize && it.type === 'redact') {
+      vr = {
+        x: d.origV.x, y: d.origV.y,
+        w: clamp(d.origV.w + dx, 4, Wv - d.origV.x), h: clamp(d.origV.h + dy, 4, Hv - d.origV.y),
+      };
+    } else if (d.resize) {
       const ratio = d.origV.h / d.origV.w;
       const w = Math.min(Math.max(24, d.origV.w + dx), Wv - d.origV.x, (Hv - d.origV.y) / ratio);
       vr = { x: d.origV.x, y: d.origV.y, w, h: w * ratio };
@@ -740,6 +756,114 @@ import {
   els.pages.addEventListener('drop', (ev) => {
     if (editing && ev.target.closest && ev.target.closest('.anno-inner') && !hasFiles(ev)) ev.preventDefault();
   });
+
+  /* ---------- Lakken ---------- */
+  // Een gelakt vlak is een item op de pagina, net als een handtekening. Bij het bewaren wordt de hele
+  // pagina een plaatje met het vlak erin getekend, zodat de tekst eronder niet meer in het bestand zit.
+  let redactDraw = null;   // { e, el, pointerId, x, y, px }
+  let redactExplained = false;
+
+  function explainRedaction() {
+    if (redactExplained) return;
+    redactExplained = true;
+    toast('Bij het bewaren wordt een gelakte pagina een plaatje. De tekst onder het zwart is dan echt weg, maar de pagina is ook niet meer doorzoekbaar.');
+  }
+
+  function startRedacting() {
+    if (!state.entries.length || crop) return;
+    if (!els.viewer.clientHeight) { toast('Maak het venster breder om te lakken.', 'error'); return; }
+    finishEditing();
+    setActiveAnno(null, null);
+    closeSigMenu();
+    els.body.classList.add('redacting');
+    els.btnRedact.setAttribute('aria-pressed', 'true');
+    els.redactBar.hidden = false;
+    explainRedaction();
+  }
+  function stopRedacting() {
+    if (redactDraw) { redactDraw.el.remove(); redactDraw = null; }
+    els.body.classList.remove('redacting');
+    els.btnRedact.setAttribute('aria-pressed', 'false');
+    els.redactBar.hidden = true;
+  }
+  const isRedacting = () => els.body.classList.contains('redacting');
+
+  // Plek van de aanwijzer op de pagina, in punten van de huidige weergave.
+  function pointOnPage(e, ev) {
+    const r = e.viewEl.getBoundingClientRect(), [Wv, Hv] = viewDims(e);
+    return [clamp((ev.clientX - r.left) / r.width * Wv, 0, Wv), clamp((ev.clientY - r.top) / r.height * Hv, 0, Hv)];
+  }
+  const boxBetween = (d, x, y) => ({ x: Math.min(d.x, x), y: Math.min(d.y, y), w: Math.abs(x - d.x), h: Math.abs(y - d.y) });
+
+  els.pages.addEventListener('pointerdown', (ev) => {
+    if (!isRedacting() || ev.button !== 0 || redactDraw || ev.target.closest('.anno-redact')) return;
+    const pageEl = ev.target.closest('.page'), e = pageEl && byEl.get(pageEl);
+    if (!e) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    setActiveAnno(null, null);
+    const [x, y] = pointOnPage(e, ev);
+    const el = document.createElement('div');
+    el.className = 'redact-draw';
+    pageEl.append(el);
+    redactDraw = { e, el, pointerId: ev.pointerId, x, y };
+    try { pageEl.setPointerCapture(ev.pointerId); } catch (_) { /* dan via bubbling */ }
+  }, true);
+  els.pages.addEventListener('pointermove', (ev) => {
+    const d = redactDraw;
+    if (!d || ev.pointerId !== d.pointerId) return;
+    const b = boxBetween(d, ...pointOnPage(d.e, ev)), [Wv, Hv] = viewDims(d.e);
+    d.el.style.left = `${b.x / Wv * 100}%`;
+    d.el.style.top = `${b.y / Hv * 100}%`;
+    d.el.style.width = `${b.w / Wv * 100}%`;
+    d.el.style.height = `${b.h / Hv * 100}%`;
+  });
+  function endRedactDraw(ev) {
+    const d = redactDraw;
+    if (!d || ev.pointerId !== d.pointerId) return;
+    redactDraw = null;
+    d.el.remove();
+    if (ev.type !== 'pointerup' || !d.e.alive) return;
+    const b = boxBetween(d, ...pointOnPage(d.e, ev));
+    if (b.w < 2 || b.h < 2) return;   // een klik, geen vlak
+    pushUndo(snapshot());
+    d.e.annos.push({ id: nextAnnoId++, type: 'redact', rot: 0, ...mapRect(v2b, d.e, b) });
+    renderAnnos(d.e);
+    markDirty();
+  }
+  els.pages.addEventListener('pointerup', endRedactDraw);
+  els.pages.addEventListener('pointercancel', endRedactDraw);
+
+  const isRedacted = (e, r) => e.annos.some((it) => it.type === 'redact' &&
+    it.x <= r.x + 0.5 && it.y <= r.y + 0.5 && it.x + it.w >= r.x + r.w - 0.5 && it.y + it.h >= r.y + r.h - 0.5);
+
+  // Alle zoekresultaten in één keer lakken, met wat ruimte eromheen.
+  function redactHits() {
+    if (search.busy || search.pendingFresh) return;
+    const found = state.entries.filter((e) => search.hits.has(e));
+    if (!found.length) return;
+    finishEditing();
+    pushUndo(snapshot());
+    let n = 0;
+    for (const e of found) {
+      for (const h of search.hits.get(e)) {
+        n++;
+        for (const r of h.rects) {
+          if (isRedacted(e, r)) continue;
+          const pad = clamp(Math.min(r.w, r.h) * 0.15, 1, 4);
+          const x = Math.max(0, r.x - pad), y = Math.max(0, r.y - pad / 2);
+          e.annos.push({
+            id: nextAnnoId++, type: 'redact', rot: 0, x, y,
+            w: Math.min(e.w, r.x + r.w + pad) - x, h: Math.min(e.h, r.y + r.h + pad / 2) - y,
+          });
+        }
+      }
+      renderAnnos(e);
+    }
+    markDirty();
+    explainRedaction();
+    toast(`${plural(n, 'resultaat', 'resultaten')} gelakt. Kijk na of er niets is overgeslagen.`, 'info', { label: 'Herstel', run: undo });
+  }
 
   /* ---------- Formuliervelden ---------- */
   async function loadFormFields(e, page) {
@@ -1482,7 +1606,7 @@ import {
     const hits = findInText(e, idx, pattern);
     for (const x of e.fieldEls) if (has(fieldText(x.ctl))) hits.push({ rects: [x.f.box] });
     for (const it of e.annos) if (it.type === 'text' && has(it.text)) hits.push({ rects: [{ x: it.x, y: it.y, w: it.w, h: it.h }] });
-    return { hits, noText: !idx.text.trim() };
+    return { hits: hits.filter((h) => !h.rects.every((r) => isRedacted(e, r))), noText: !idx.text.trim() };
   }
 
   // fresh: nieuwe zoekterm, dus naar de eerste treffer vanaf de huidige pagina springen.
@@ -1606,6 +1730,8 @@ import {
     else if (term) text = search.busy ? 'Zoeken…' : 'Geen resultaten';
     if (els.searchCount.textContent !== text) els.searchCount.textContent = text;
     els.searchCount.classList.toggle('none', none);
+    els.btnRedactHits.hidden = !all.length || search.busy || !els.viewer.clientHeight;
+    els.btnRedactHits.textContent = all.length === 1 ? 'Lak dit resultaat' : `Lak alle ${all.length} resultaten`;
     els.btnSearchPrev.disabled = els.btnSearchNext.disabled = !all.length;
     let note = '';
     if (term && !search.busy && search.noText) {
@@ -1829,6 +1955,7 @@ import {
       : (imageDoc ? 'Bewaar het plaatje (Ctrl/⌘+S)' : 'Bewaar het samengevoegde PDF-bestand (Ctrl/⌘+S)');
     els.btnCrop.disabled = !cropTarget();
     els.btnCrop.title = cropTarget() || !n ? 'Snijd het plaatje bij' : 'Bijsnijden kan alleen bij een plaatje. Selecteer één pagina die van een plaatje is gemaakt.';
+    els.btnRedact.disabled = n === 0;
     els.btnRotL.disabled = els.btnRotR.disabled = sel === 0;
     els.btnDelete.disabled = sel === 0 || sel >= n;
     els.btnUndo.disabled = state.undo.length === 0;
@@ -2034,6 +2161,7 @@ import {
   function startCrop() {
     const e = cropTarget();
     if (!e || crop) return;
+    stopRedacting();
     if (!els.viewer.clientHeight) { toast('Maak het venster breder om bij te snijden.', 'error'); return; }
     finishEditing();
     setActiveAnno(null, null);
@@ -2144,10 +2272,11 @@ import {
   function closeDocument(force) {
     if (!force && state.dirty && !confirm('Je wijzigingen zijn nog niet bewaard. Toch sluiten?')) return;
     stopCrop();
+    stopRedacting();
     for (const e of state.entries) e.alive = false;
     for (const e of byId.values()) { e.alive = false; thumbObs.unobserve(e.thumbEl); viewObs.unobserve(e.viewEl); }
     for (const f of state.files.values()) {
-      try { f.pdf.destroy(); } catch (_) { /* negeer */ }
+      try { f.pdf.loadingTask.destroy(); } catch (_) { /* negeer */ }
       if (f.image) f.image.bmp.close();
     }
     renderQueue.length = 0;
@@ -2155,7 +2284,7 @@ import {
     state.files.clear();
     state.entries = [];
     state.selected = new Set();
-    state.anchor = state.focusId = state.current = state.sourceId = state.sourceHandle = state.imageExt = null;
+    state.anchor = state.focusId = state.current = state.sourceId = state.sourceHandle = state.redactTarget = state.imageExt = null;
     state.activeAnno = null;
     editing = null;
     closeSigMenu();
@@ -2285,6 +2414,7 @@ import {
 
   // Teken een handtekening of tekstvak op een pagina. p = eigen draaiing van de pagina (zonder onze extra draaiing).
   async function drawAnno(out, page, p, it, font, images) {
+    if (it.type === 'redact') return;   // zie redactPages
     const { degrees, rgb } = PDFLib;
     const box = page.getCropBox();
     const x0 = box.x, y0 = box.y, W = box.width, H = box.height;
@@ -2322,6 +2452,90 @@ import {
     }
   }
 
+  const REDACT_DPI = 200;
+  const MAX_REDACT_PIXELS = 24e6;
+
+  // Vervang elke pagina met gelakte vlakken door een plaatje van die pagina, met de vlakken erin getekend.
+  // Alleen zo is zeker dat er niets van de tekst, plaatjes, links of opmerkingen onder het zwart achterblijft.
+  async function redactPages(out) {
+    const todo = state.entries.map((e, i) => ({ e, i, boxes: e.annos.filter((it) => it.type === 'redact') })).filter((x) => x.boxes.length);
+    if (!todo.length) return;
+    const { degrees } = PDFLib;
+    const temp = await pdfjsLib.getDocument({
+      data: await out.save(), useWorkerFetch: true,
+      standardFontDataUrl: PDFJS_DIR + 'standard_fonts/', wasmUrl: PDFJS_DIR + 'wasm/', enableXfa: false,
+    }).promise;
+    try {
+      for (const [n, { e, i, boxes }] of todo.entries()) {
+        setBusy(true, `Pagina's lakken… ${n + 1} van ${todo.length}`);
+        const page = await temp.getPage(i + 1);
+        const rotation = (((page.rotate - e.rotation) % 360) + 360) % 360;   // de basisruimte van de vlakken
+        const unit = page.getViewport({ scale: 1, rotation });
+        const { image } = state.files.get(e.fileId);
+        let scale = image ? image.w / unit.width : REDACT_DPI / 72;
+        scale = Math.min(scale, Math.sqrt(MAX_REDACT_PIXELS / (unit.width * unit.height)));
+        const vp = page.getViewport({ scale, rotation });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(vp.width));
+        canvas.height = Math.max(1, Math.round(vp.height));
+        await page.render({ canvas, viewport: vp }).promise;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        fillRedactions(ctx, boxes, canvas.width / e.w, canvas.height / e.h);
+        const blobs = await Promise.all(['image/png', 'image/jpeg'].map((type) => new Promise((ok) => canvas.toBlob(ok, type, 0.9))));
+        canvas.width = canvas.height = 0;
+        if (!blobs[0] || !blobs[1]) throw new Error('de gelakte pagina kon niet worden gemaakt.');
+        const png = blobs[0].size <= blobs[1].size;   // tekst wordt kleiner als PNG, een foto of scan als JPG
+        const data = new Uint8Array(await blobs[png ? 0 : 1].arrayBuffer());
+        const img = png ? await out.embedPng(data) : await out.embedJpg(data);
+        out.removePage(i);
+        const fresh = out.insertPage(i, [unit.width, unit.height]);
+        fresh.drawImage(img, { x: 0, y: 0, width: unit.width, height: unit.height });
+        if (e.rotation) fresh.setRotation(degrees(e.rotation));
+      }
+    } finally {
+      temp.loadingTask.destroy();
+    }
+  }
+
+  // Vlakken naar buiten afronden op hele pixels, zodat er geen randje blijft staan.
+  function fillRedactions(ctx, boxes, sx, sy) {
+    ctx.fillStyle = '#000';
+    for (const b of boxes) {
+      const x = Math.floor(b.x * sx), y = Math.floor(b.y * sy);
+      ctx.fillRect(x, y, Math.ceil((b.x + b.w) * sx) - x, Math.ceil((b.y + b.h) * sy) - y);
+    }
+  }
+
+  // Haal alles uit het bestand wat niet bij een pagina van het resultaat hoort. Een link naar een andere pagina
+  // sleept bij het kopiëren namelijk een complete kopie van die pagina mee, ook als die is verwijderd of gelakt.
+  async function dropUnused(doc) {
+    const { PDFDict, PDFArray, PDFName, PDFRef, PDFStream } = PDFLib;
+    await doc.flush();   // lettertypen en plaatjes die nog klaarstaan eerst wegschrijven
+    const ctx = doc.context;
+    const pages = new Set(doc.getPages().map((p) => p.ref));
+    for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
+      if (!(obj instanceof PDFDict) || pages.has(ref)) continue;
+      const type = ctx.lookup(obj.get(PDFName.of('Type')));
+      if (type !== PDFName.of('Page') && !(obj.has(PDFName.of('Contents')) && obj.has(PDFName.of('Resources')))) continue;
+      for (const key of obj.keys()) if (key !== PDFName.of('Type')) obj.delete(key);
+    }
+    const used = new Set();
+    const todo = Object.values(ctx.trailerInfo).filter(Boolean);
+    while (todo.length) {
+      const obj = todo.pop();
+      if (obj instanceof PDFRef) {
+        if (used.has(obj)) continue;
+        used.add(obj);
+        const target = ctx.lookup(obj);
+        if (target) todo.push(target);
+      } else if (obj instanceof PDFArray) todo.push(...obj.asArray());
+      else if (obj instanceof PDFDict) todo.push(...obj.values());
+      else if (obj instanceof PDFStream) todo.push(obj.dict);
+    }
+    for (const [ref] of ctx.enumerateIndirectObjects()) if (!used.has(ref)) ctx.delete(ref);
+  }
+
   async function buildPdf(title) {
     const { PDFDocument, degrees, StandardFonts } = PDFLib;
     finishEditing();
@@ -2352,7 +2566,10 @@ import {
       out.addPage(page);
       for (const it of e.annos) await drawAnno(out, page, ownRotation, it, font, images);
     }
-    const src = state.files.get(state.sourceId);
+    const redacted = hasRedactions();
+    if (redacted) await redactPages(out);
+    // Bij een gelakt document gaan titel, auteur en onderwerp van de bron niet mee: ook daar kan een naam in staan.
+    const src = redacted ? null : state.files.get(state.sourceId);
     const safe = (fn) => { try { return fn(); } catch (_) { return undefined; } };
     const srcTitle = src && safe(() => src.lib.getTitle());
     out.setTitle(srcTitle || title);
@@ -2365,12 +2582,14 @@ import {
     out.setModificationDate(new Date());
     out.setCreator('PDF & Beeld Studio');
     const removed = stripActiveContent(out);
+    await dropUnused(out);
     return { bytes: await out.save(), removed, formIssues };
   }
 
   // Tekst en handtekeningen op een plaatje tekenen (ctx: ongedraaide ruimte van de pagina, in pixels).
   async function drawAnnosOnImage(ctx, e, scale) {
-    for (const it of e.annos) {
+    for (const it of drawOrder(e.annos)) {
+      if (it.type === 'redact') { fillRedactions(ctx, [it], scale, scale); continue; }
       const [cw, ch] = contentDims(it);
       ctx.save();
       ctx.scale(scale, scale);
@@ -2447,6 +2666,8 @@ import {
     els.fileName.value = name;
     let ext = docExt();
     const src = state.sourceHandle;
+    const redacted = hasRedactions();
+    const newName = redacted && !savesToOriginal() && !/gelakt/i.test(name) ? `${name} - gelakt` : name;
     state.saving = true;
     try {
       let target = null;
@@ -2459,7 +2680,7 @@ import {
       }
       if (!target && fsAccess('showSaveFilePicker')) {
         try {
-          const opts = { suggestedName: `${name}.${ext}`, types: formatsForSave().map((f) => f.type), id: 'pdf-samenvoegen' };
+          const opts = { suggestedName: `${newName}.${ext}`, types: formatsForSave().map((f) => f.type), id: 'pdf-samenvoegen' };
           if (src) opts.startIn = src;   // begin in de map van het bronbestand
           target = await window.showSaveFilePicker(opts);
         } catch (err) {
@@ -2477,10 +2698,10 @@ import {
         if (!chosen) return;
         if (mimeOf(chosen) !== mimeOf(ext)) ext = chosen;
       }
-      const filename = `${name}.${ext}`;
+      const filename = `${newName}.${ext}`;
       setBusy(true, imageDoc ? 'Plaatje wordt bewaard…' : 'PDF wordt samengevoegd…');
       // Eerst het hele bestand maken; pas daarna schrijven, zodat het origineel bij een fout heel blijft.
-      const { bytes, removed, formIssues } = await buildResult(name, ext);
+      const { bytes, removed, formIssues } = await buildResult(newName, ext);
       if (target) {
         const w = await target.createWritable();
         try {
@@ -2495,6 +2716,7 @@ import {
         } else {
           // Net als bij "Bewaar als" in andere programma's: verder werken in het nieuwe bestand.
           state.sourceHandle = target;
+          if (redacted) state.redactTarget = target;
           if (imageDoc) state.imageExt = ext;
           els.fileName.value = nameWithoutExt(target.name) || name;
           toast(`Bewaard als “${target.name}”`);
@@ -2754,6 +2976,7 @@ import {
       if (nudge) { ev.preventDefault(); nudgeAnno(e, it, nudge[0], nudge[1]); return; }
     }
 
+    if (key === 'Escape' && isRedacting()) { stopRedacting(); return; }
     if (key === 'Escape' && !els.searchBar.hidden) { closeSearch(); return; }
     if (mod && key.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
     if (mod && key.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
@@ -2797,6 +3020,9 @@ import {
     search.pendingFresh = true;
     search.timer = setTimeout(() => runSearch(true), 150);
   });
+  els.btnRedact.addEventListener('click', () => { if (isRedacting()) stopRedacting(); else startRedacting(); });
+  els.btnRedactDone.addEventListener('click', stopRedacting);
+  els.btnRedactHits.addEventListener('click', redactHits);
   els.btnCrop.addEventListener('click', startCrop);
   els.btnCropOk.addEventListener('click', applyCrop);
   els.btnCropCancel.addEventListener('click', stopCrop);
@@ -2829,6 +3055,7 @@ import {
 
   // Naam voor het nieuwe bestand: de bron plus wat er is gebeurd, bijvoorbeeld "Contract - ondertekend".
   function suggestedSuffix() {
+    if (hasRedactions()) return 'gelakt';
     if (state.entries.some((e) => e.annos.some((it) => it.type === 'sig'))) return 'ondertekend';
     if ([...state.files.values()].some((f) => f.formValues.size) || state.entries.some((e) => e.annos.length)) return 'ingevuld';
     if (new Set(state.entries.map((e) => e.fileId)).size > 1) return 'samengevoegd';
@@ -2850,6 +3077,7 @@ import {
     els.returnBase.textContent = returnBase();
     els.returnBase.title = `${returnBase()}.${docExt()}`;
     els.chipCrop.hidden = !state.entries.some((e) => state.files.get(e.fileId).image);
+    els.chipRedact.hidden = !hasRedactions();
     els.returnName.value = suggestedSuffix();
     els.returnHint.textContent = `Het resultaat komt als nieuwe bijlage bij ${link.label}. Het origineel blijft bewaard.`;
     markSuffixChips();
