@@ -1,5 +1,10 @@
-﻿// PDF samenvoegen — draait volledig in de browser; bestanden worden nergens naartoe gestuurd.
+﻿// PDF & Beeld Studio — draait volledig in de browser; bestanden worden nergens naartoe gestuurd.
 // De bibliotheken staan in ./lib op deze eigen website (geen externe servers); zie lib/VERSIES.md.
+import {
+  IMAGE_ACCEPT, canWriteWebp, createCropper, encodeImage, extOf, isImageFile, mimeOf, pageSize, readImage, saveExt,
+  stripImageExt, unrotateRect,
+} from './beeld.js';
+
 (async () => {
   'use strict';
 
@@ -35,6 +40,9 @@
     btnReturnOk: $('btnReturnOk'), btnReturnCancel: $('btnReturnCancel'), returnBase: $('returnBase'),
     btnSearch: $('btnSearch'), searchBar: $('searchBar'), searchInput: $('searchInput'), searchCount: $('searchCount'),
     searchNote: $('searchNote'), btnSearchPrev: $('btnSearchPrev'), btnSearchNext: $('btnSearchNext'), btnSearchClose: $('btnSearchClose'),
+    btnCrop: $('btnCrop'), cropBar: $('cropBar'), cropSize: $('cropSize'), btnCropOk: $('btnCropOk'), btnCropCancel: $('btnCropCancel'),
+    actions: $('actions'), titleExt: $('titleExt'), returnExt: $('returnExt'), chipCrop: $('chipCrop'),
+    formatDialog: $('formatDialog'), formatSelect: $('formatSelect'), btnFormatOk: $('btnFormatOk'), btnFormatCancel: $('btnFormatCancel'),
   };
 
   // Beveiliging: niet werken binnen een frame van een andere website (tegen clickjacking).
@@ -73,6 +81,7 @@
     current: null,        // pagina die in beeld is in de grote weergave
     sourceId: null,
     sourceHandle: null,   // verwijzing naar het bronbestand op schijf (alleen Edge/Chrome)
+    imageExt: null,       // is de bron een plaatje: het bestandstype waarin we bewaren ('jpg', 'png', …), of 'pdf'
     undo: [], redo: [],
     dirty: false,
     saving: false,
@@ -86,17 +95,30 @@
 
   /* ---------------- Bestandstoegang (File System Access API, Edge/Chrome) ---------------- */
   const fileHandles = new WeakMap();   // File -> FileSystemFileHandle
-  const PDF_TYPES = [{ description: 'PDF-document', accept: { 'application/pdf': ['.pdf'] } }];
+  const PDF_TYPE = { description: 'PDF-document', accept: { 'application/pdf': ['.pdf'] } };
+  const OPEN_TYPES = [{ description: "PDF's en plaatjes", accept: { 'application/pdf': ['.pdf'], 'image/*': IMAGE_ACCEPT } }];
   const fsAccess = (fn) => typeof window[fn] === 'function' && window.isSecureContext && window.self === window.top;
-  // Komt de naam in het titelveld overeen met het bronbestand? Dan schrijft Bewaar terug naar het origineel.
+
+  // Eén los plaatje blijft een plaatje. Zodra er pagina's bij komen, is het document een PDF.
+  const isImageDoc = () => {
+    if (state.entries.length !== 1 || !state.imageExt || state.imageExt === 'pdf') return false;
+    const f = state.files.get(state.entries[0].fileId);
+    return !!f.image && f.root === state.sourceId;
+  };
+  const docExt = () => (isImageDoc() ? state.imageExt : 'pdf');
+  const nameWithoutExt = (n) => sanitizeName(mimeOf(extOf(n)) || isImageFile({ name: n, type: '' }) ? stripImageExt(n) : n);
+  const docName = () => (isImageDoc() ? nameWithoutExt(els.fileName.value) : sanitizeName(els.fileName.value)) || defaultName();
+  const defaultName = () => (isImageDoc() ? 'Plaatje' : 'Samengevoegd');
+  // Komen naam en bestandstype overeen met het bronbestand? Dan schrijft Bewaar terug naar het origineel.
   const savesToOriginal = () => !!state.sourceHandle &&
-    sanitizeName(state.sourceHandle.name) === (sanitizeName(els.fileName.value) || 'Samengevoegd');
+    nameWithoutExt(state.sourceHandle.name) === docName() &&
+    (extOf(state.sourceHandle.name) || 'pdf').toLowerCase() === docExt().toLowerCase();
 
   async function openPicker() {
     if (!fsAccess('showOpenFilePicker')) { els.fileInput.click(); return; }
     let handles;
     try {
-      handles = await window.showOpenFilePicker({ multiple: true, types: PDF_TYPES, id: 'pdf-samenvoegen' });
+      handles = await window.showOpenFilePicker({ multiple: true, types: OPEN_TYPES, id: 'pdf-samenvoegen' });
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       els.fileInput.click();
@@ -109,7 +131,6 @@
 
   /* ---------------- Hulpfuncties ---------------- */
   const isPdf = (f) => f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
-  const baseName = (n) => String(n || '').replace(/\.pdf$/i, '');
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const pagesWord = (n) => plural(n, 'pagina', "pagina's");
   const indexOf = (e) => state.entries.indexOf(e);
@@ -312,6 +333,7 @@
     // px per PDF-punt: paginabreedte (100cqw) gedeeld door de breedte in punten.
     const pt = `calc(100cqw / ${Math.round(w * 1000) / 1000})`;
     for (const layer of [e.hitLayer, e.formLayer, e.annoLayer, e.thumbAnnoLayer]) layer.style.setProperty('--pt', pt);
+    e.viewEl.style.setProperty('--ar', String(w / h));
     repositionAnnos(e);
     positionFields(e);
     positionHits(e);
@@ -1630,8 +1652,9 @@
   }
 
   async function addFilesNow(list) {
-    let pdfs = list.filter(isPdf);
-    if (!pdfs.length) { toast('Alleen PDF-bestanden kunnen worden toegevoegd.', 'error'); return; }
+    stopCrop();
+    let pdfs = list.filter((f) => isPdf(f) || isImageFile(f));
+    if (!pdfs.length) { toast("Alleen PDF's en plaatjes (JPG, PNG, WebP) kunnen worden geopend.", 'error'); return; }
     // Zeer grote bestanden kunnen de browser laten vastlopen: eerst vragen.
     const big = pdfs.filter((f) => f.size > LARGE_FILE_MB * 1024 * 1024);
     if (big.length) {
@@ -1653,9 +1676,10 @@
     } finally {
       setBusy(false);
     }
-    if (skipped) errors.push(`${plural(skipped, 'bestand is', 'bestanden zijn')} overgeslagen omdat het geen PDF is.`);
+    if (skipped) errors.push(`${plural(skipped, 'bestand is', 'bestanden zijn')} overgeslagen omdat het geen PDF of plaatje is.`);
     if (!added.length) { if (errors.length) toast(errors.join('\n'), 'error'); return; }
 
+    const wasImage = isImageDoc();
     if (before) pushUndo(before);
     state.entries.push(...added);
     if (wasEmpty) {
@@ -1663,7 +1687,7 @@
       const first = added[0];
       state.selected = new Set([first.id]);
       state.anchor = state.focusId = first.id;
-      state.dirty = pdfs.length > 1;
+      state.dirty = pdfs.length > 1 || pastedFiles.has(pdfs[0]);
       sync();
       els.sidebar.scrollTop = 0; els.viewer.scrollTop = 0;
       els.thumbs.focus({ preventScroll: true });
@@ -1675,24 +1699,55 @@
       added[0].thumbEl.scrollIntoView({ block: 'nearest', behavior: scrollBehavior });
       scrollViewerTo(added[0]);
       const files = new Set(added.map((e) => e.fileId)).size;
-      toast(`${pagesWord(added.length)}${files > 1 ? ` uit ${files} bestanden` : ''} achteraan toegevoegd`, 'info', { label: 'Herstel', run: undo });
+      toast(`${pagesWord(added.length)}${files > 1 ? ` uit ${files} bestanden` : ''} achteraan toegevoegd${wasImage ? '. Het document is nu een PDF' : ''}`, 'info', { label: 'Herstel', run: undo });
     }
     if (errors.length) toast(errors.join('\n'), 'error');
   }
 
   async function loadFile(file) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    let image = null, bytes;
+    if (isPdf(file)) {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } else {
+      image = await readImage(file);
+      bytes = await imageToPdf(image);
+    }
+    const isSource = state.sourceId == null;
+    const { rec, entries } = await openPdf(file.name, bytes, image);
+    if (isSource) {
+      state.sourceId = rec.id;
+      state.sourceHandle = fileHandles.get(file) || null;
+      state.imageExt = image ? saveExt(file) : null;
+      els.fileName.value = nameWithoutExt(file.name) || 'Samengevoegd';
+    }
+    return entries;
+  }
+
+  // Een plaatje wordt intern een PDF van één pagina, zodat draaien, tekst, ondertekenen en samenvoegen gewoon werken.
+  // Het wordt altijd opnieuw gecodeerd: zo blijven weggesneden delen en verborgen gegevens (zoals de locatie) niet achter.
+  async function imageToPdf(image) {
+    const jpeg = image.jpeg || !image.alpha && image.w * image.h > 4e6;
+    const data = await encodeImage(image, jpeg ? 'image/jpeg' : 'image/png');
+    const doc = await PDFLib.PDFDocument.create();
+    const img = jpeg ? await doc.embedJpg(data) : await doc.embedPng(data);
+    const { w, h } = pageSize(image.w, image.h);
+    doc.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
+    return doc.save();
+  }
+
+  // Lees een PDF in en maak er pagina's van. `original` is het bestand waar een bijgesneden plaatje uit komt.
+  async function openPdf(fileName, bytes, image = null, original = null) {
     let lib, libPages;
     try {
       lib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
       libPages = lib.getPages();
     } catch (err) {
       const msg = String((err && (err.name + ' ' + err.message)) || '');
-      if (/encrypt/i.test(msg)) throw new Error(`“${file.name}” is beveiligd (versleuteld) en kan daardoor niet worden samengevoegd.`);
-      throw new Error(`“${file.name}” kon niet worden gelezen. Is het een geldig PDF-bestand?`);
+      if (/encrypt/i.test(msg)) throw new Error(`“${fileName}” is beveiligd (versleuteld) en kan daardoor niet worden samengevoegd.`);
+      throw new Error(`“${fileName}” kon niet worden gelezen. Is het een geldig PDF-bestand?`);
     }
     const count = libPages.length;
-    if (!count) throw new Error(`“${file.name}” bevat geen pagina's.`);
+    if (!count) throw new Error(`“${fileName}” bevat geen pagina's.`);
     let pdf;
     try {
       pdf = await pdfjsLib.getDocument({
@@ -1703,8 +1758,8 @@
         enableXfa: false,
       }).promise;
     } catch (err) {
-      if (err && err.name === 'PasswordException') throw new Error(`“${file.name}” is met een wachtwoord beveiligd.`);
-      throw new Error(`“${file.name}” kon niet worden weergegeven.`);
+      if (err && err.name === 'PasswordException') throw new Error(`“${fileName}” is met een wachtwoord beveiligd.`);
+      throw new Error(`“${fileName}” kon niet worden weergegeven.`);
     }
     const id = nextFileId++;
     let hasForm = false;
@@ -1712,16 +1767,11 @@
       hasForm = !!lib.catalog.get(PDFLib.PDFName.of('AcroForm')) && lib.getForm().getFields().length > 0;
     } catch (_) { hasForm = false; }
     const rec = {
-      id, name: file.name, color: COLORS[(id - 1) % COLORS.length], lib, pdf, pageCount: count,
+      id, name: fileName, color: original ? original.color : COLORS[(id - 1) % COLORS.length], image, root: original ? original.root : id, lib, pdf, pageCount: count,
       bytes, hasForm, formValues: new Map(), formInputs: new Map(),
     };
     state.files.set(id, rec);
-    if (state.sourceId == null) {
-      state.sourceId = id;
-      state.sourceHandle = fileHandles.get(file) || null;
-      els.fileName.value = sanitizeName(file.name) || 'Samengevoegd';
-    }
-    return libPages.map((p, i) => createEntry(rec, i, pageDims(p)));
+    return { rec, entries: libPages.map((p, i) => createEntry(rec, i, pageDims(p))) };
   }
 
   /* ---------------- Weergave bijwerken ---------------- */
@@ -1760,23 +1810,31 @@
     const fileCount = new Set(state.entries.map((e) => e.fileId)).size;
     const sel = state.selected.size;
     const toOriginal = n > 0 && savesToOriginal();
+    const imageDoc = isImageDoc();
+    els.body.classList.toggle('is-image', imageDoc);
+    els.titleExt.textContent = els.returnExt.textContent = '.' + docExt();
     let info = pagesWord(n);
+    if (imageDoc) {
+      const { w, h } = state.files.get(state.entries[0].fileId).image;
+      info = pixels(...(state.entries[0].rotation % 180 ? [h, w] : [w, h]));
+    }
     if (fileCount > 1) info += ` · ${fileCount} bestanden`;
     if (sel > 1) info += ` · ${sel} geselecteerd`;
     else if (toOriginal) info += ' · Bewaar werkt het origineel bij';
     els.docInfo.textContent = info;
-    els.btnSaveAs.hidden = !fsAccess('showSaveFilePicker');
+    els.btnSaveAs.hidden = !fsAccess('showSaveFilePicker') && !imageDoc;
     els.btnSaveAs.disabled = n === 0;
     els.btnSave.title = toOriginal
       ? `Bewaar in het originele bestand “${state.sourceHandle.name}” (Ctrl/⌘+S)`
-      : 'Bewaar het samengevoegde PDF-bestand (Ctrl/⌘+S)';
+      : (imageDoc ? 'Bewaar het plaatje (Ctrl/⌘+S)' : 'Bewaar het samengevoegde PDF-bestand (Ctrl/⌘+S)');
+    els.btnCrop.disabled = !cropTarget();
+    els.btnCrop.title = cropTarget() || !n ? 'Snijd het plaatje bij' : 'Bijsnijden kan alleen bij een plaatje. Selecteer één pagina die van een plaatje is gemaakt.';
     els.btnRotL.disabled = els.btnRotR.disabled = sel === 0;
     els.btnDelete.disabled = sel === 0 || sel >= n;
     els.btnUndo.disabled = state.undo.length === 0;
     els.btnRedo.disabled = state.redo.length === 0;
     els.btnSave.disabled = n === 0;
-    const name = sanitizeName(els.fileName.value) || 'Samengevoegd';
-    document.title = n ? `${state.dirty ? '• ' : ''}${name}.pdf – PDF-tool` : 'PDF-tool';
+    document.title = n ? `${state.dirty ? '• ' : ''}${docName()}.${docExt()} – PDF & Beeld Studio` : 'PDF & Beeld Studio';
     updateLinkUi();
   }
 
@@ -1962,6 +2020,85 @@
     updateToolbar();
   }
 
+  /* ---------------- Plaatje bijsnijden ---------------- */
+  const pixels = (w, h) => `${w} × ${h} pixels`;
+  let crop = null;   // { e, cropper } zolang het bijsnijkader open is
+
+  // De geselecteerde pagina, als dat er één is en die van een plaatje komt.
+  function cropTarget() {
+    if (state.selected.size !== 1) return null;
+    const e = byId.get([...state.selected][0]);
+    return e && e.alive && state.files.get(e.fileId).image ? e : null;
+  }
+
+  function startCrop() {
+    const e = cropTarget();
+    if (!e || crop) return;
+    if (!els.viewer.clientHeight) { toast('Maak het venster breder om bij te snijden.', 'error'); return; }
+    finishEditing();
+    setActiveAnno(null, null);
+    closeSigMenu();
+    closeSearch();
+    const { w, h } = state.files.get(e.fileId).image;
+    const [W, H] = e.rotation % 180 ? [h, w] : [w, h];
+    els.toasts.replaceChildren();   // een oude 'Herstel' hoort niet tijdens het bijsnijden
+    els.body.classList.add('cropping');
+    e.viewEl.classList.add('cropping');
+    els.cropBar.hidden = false;
+    els.actions.inert = els.sidebar.inert = true;
+    crop = { e, cropper: null };
+    crop.cropper = createCropper(e.viewEl, W, H, (r) => { els.cropSize.textContent = pixels(r.w, r.h); });
+    scrollViewerTo(e);
+  }
+
+  function stopCrop() {
+    if (!crop) return;
+    crop.cropper.destroy();
+    crop.e.viewEl.classList.remove('cropping');
+    crop = null;
+    els.body.classList.remove('cropping');
+    els.cropBar.hidden = true;
+    els.actions.inert = els.sidebar.inert = false;
+    els.btnCrop.focus({ preventScroll: true });
+  }
+
+  async function applyCrop() {
+    if (!crop || els.busy.classList.contains('show')) return;
+    const { e, cropper } = crop;
+    if (cropper.isFull()) { stopCrop(); return; }
+    const old = state.files.get(e.fileId), img = old.image;
+    const r = unrotateRect(cropper.rect, e.rotation, img.w, img.h);
+    setBusy(true, 'Plaatje bijsnijden…');
+    try {
+      const image = { ...img, x: img.x + r.x, y: img.y + r.y, w: r.w, h: r.h };
+      const { entries: [n] } = await openPdf(old.name, await imageToPdf(image), image, old);
+      if (!crop || crop.e !== e) return;   // intussen gesloten
+      // Tekst en handtekeningen blijven op dezelfde plek van het plaatje staan; wat buiten de uitsnede valt, vervalt.
+      const unit = e.w / img.w, k = (n.w / r.w) / unit;
+      n.annos = e.annos.map((a) => ({
+        ...a, x: (a.x - r.x * unit) * k, y: (a.y - r.y * unit) * k, w: a.w * k, h: a.h * k, ...(a.size ? { size: a.size * k } : {}),
+      })).filter((a) => a.x + a.w > 0 && a.y + a.h > 0 && a.x < n.w && a.y < n.h);
+      n.rotation = e.rotation;
+      stopCrop();
+      pushUndo(snapshot());
+      e.alive = false;
+      state.entries[indexOf(e)] = n;
+      state.selected = new Set([n.id]);
+      state.anchor = state.focusId = n.id;
+      state.dirty = true;
+      layoutEntry(n);
+      renderAnnos(n);
+      sync();
+      scrollViewerTo(n);
+      toast('Bijgesneden', 'info', { label: 'Herstel', run: undo });
+    } catch (err) {
+      console.error(err);
+      toast('Bijsnijden is mislukt: ' + ((err && err.message) || err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function deleteSelected() {
     const n = state.selected.size;
     if (!n) return;
@@ -2006,15 +2143,19 @@
 
   function closeDocument(force) {
     if (!force && state.dirty && !confirm('Je wijzigingen zijn nog niet bewaard. Toch sluiten?')) return;
+    stopCrop();
     for (const e of state.entries) e.alive = false;
     for (const e of byId.values()) { e.alive = false; thumbObs.unobserve(e.thumbEl); viewObs.unobserve(e.viewEl); }
-    for (const f of state.files.values()) { try { f.pdf.destroy(); } catch (_) { /* negeer */ } }
+    for (const f of state.files.values()) {
+      try { f.pdf.destroy(); } catch (_) { /* negeer */ }
+      if (f.image) f.image.bmp.close();
+    }
     renderQueue.length = 0;
     byId.clear();
     state.files.clear();
     state.entries = [];
     state.selected = new Set();
-    state.anchor = state.focusId = state.current = state.sourceId = state.sourceHandle = null;
+    state.anchor = state.focusId = state.current = state.sourceId = state.sourceHandle = state.imageExt = null;
     state.activeAnno = null;
     editing = null;
     closeSigMenu();
@@ -2222,13 +2363,71 @@
     const created = src && safe(() => src.lib.getCreationDate());
     if (created) out.setCreationDate(created);
     out.setModificationDate(new Date());
-    out.setCreator('PDF-tool');
+    out.setCreator('PDF & Beeld Studio');
     const removed = stripActiveContent(out);
     return { bytes: await out.save(), removed, formIssues };
   }
 
+  // Tekst en handtekeningen op een plaatje tekenen (ctx: ongedraaide ruimte van de pagina, in pixels).
+  async function drawAnnosOnImage(ctx, e, scale) {
+    for (const it of e.annos) {
+      const [cw, ch] = contentDims(it);
+      ctx.save();
+      ctx.scale(scale, scale);
+      ctx.translate(it.x + it.w / 2, it.y + it.h / 2);
+      ctx.rotate(it.rot * Math.PI / 180);
+      ctx.translate(-cw / 2, -ch / 2);
+      if (it.type === 'sig') {
+        const img = new Image();
+        img.src = it.src;
+        await img.decode();
+        ctx.drawImage(img, 0, 0, cw, ch);
+      } else {
+        ctx.font = `${it.size}px Helvetica, Arial, "Liberation Sans", sans-serif`;
+        ctx.fillStyle = it.color;
+        it.text.split('\n').forEach((line, i) => ctx.fillText(line, 0, (i * TEXT_LINE + TEXT_BASELINE) * it.size));
+      }
+      ctx.restore();
+    }
+  }
+
+  // Maak het resultaat in het gevraagde bestandstype: een PDF, of een plaatje als het document één plaatje is.
+  async function buildResult(name, ext) {
+    if (ext === 'pdf') return buildPdf(name);
+    finishEditing();
+    const e = state.entries[0], { image } = state.files.get(e.fileId);
+    const bytes = await encodeImage(image, mimeOf(ext), e.rotation, (ctx) => drawAnnosOnImage(ctx, e, image.w / e.w));
+    return { bytes, removed: 0, formIssues: [] };
+  }
+
+  const imageFormats = () => [
+    { ext: 'jpg', type: { description: 'JPG-plaatje', accept: { 'image/jpeg': ['.jpg', '.jpeg'] } } },
+    { ext: 'png', type: { description: 'PNG-plaatje', accept: { 'image/png': ['.png'] } } },
+    ...(canWriteWebp() ? [{ ext: 'webp', type: { description: 'WebP-plaatje', accept: { 'image/webp': ['.webp'] } } }] : []),
+    { ext: 'pdf', type: PDF_TYPE },
+  ];
+  // De bestandstypen om uit te kiezen, met het huidige type vooraan.
+  function formatsForSave() {
+    if (!isImageDoc()) return [{ ext: 'pdf', type: PDF_TYPE }];
+    const same = (f) => mimeOf(f.ext) === mimeOf(docExt());
+    const list = imageFormats();
+    return [...list.filter(same), ...list.filter((f) => !same(f))];
+  }
+
+  // Zonder bestandstoegang (Firefox, Safari) kies je het bestandstype hier; daarna volgt een download.
+  function askFormat() {
+    els.formatSelect.replaceChildren(...formatsForSave().map((f) => new Option(f.type.description, f.ext)));
+    els.formatDialog.returnValue = '';
+    els.formatDialog.showModal();
+    return new Promise((ok) => els.formatDialog.addEventListener('close', () => {
+      ok(els.formatDialog.returnValue === 'ok' ? els.formatSelect.value : null);
+    }, { once: true }));
+  }
+  els.btnFormatOk.addEventListener('click', () => els.formatDialog.close('ok'));
+  els.btnFormatCancel.addEventListener('click', () => els.formatDialog.close(''));
+
   function downloadBytes(bytes, filename) {
-    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const blob = new Blob([bytes], { type: mimeOf(extOf(filename)) || 'application/pdf' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -2244,9 +2443,9 @@
   // Bewaar als (asNew): altijd een nieuw bestand kiezen. Zonder bestandstoegang: download.
   async function save(asNew = false) {
     if (!state.entries.length || state.saving) return;
-    const name = sanitizeName(els.fileName.value) || 'Samengevoegd';
+    const name = docName(), imageDoc = isImageDoc();
     els.fileName.value = name;
-    const filename = name + '.pdf';
+    let ext = docExt();
     const src = state.sourceHandle;
     state.saving = true;
     try {
@@ -2260,7 +2459,7 @@
       }
       if (!target && fsAccess('showSaveFilePicker')) {
         try {
-          const opts = { suggestedName: filename, types: PDF_TYPES, id: 'pdf-samenvoegen' };
+          const opts = { suggestedName: `${name}.${ext}`, types: formatsForSave().map((f) => f.type), id: 'pdf-samenvoegen' };
           if (src) opts.startIn = src;   // begin in de map van het bronbestand
           target = await window.showSaveFilePicker(opts);
         } catch (err) {
@@ -2268,9 +2467,20 @@
           target = null;
         }
       }
-      setBusy(true, 'PDF wordt samengevoegd…');
+      if (target && imageDoc) {
+        // De extensie die je in het bewaarvenster kiest, bepaalt het bestandstype.
+        const chosen = extOf(target.name).toLowerCase();
+        if (chosen && chosen !== 'pdf' && !mimeOf(chosen)) throw new Error('kies JPG, PNG, WebP of PDF als bestandstype.');
+        if (chosen && chosen !== ext.toLowerCase()) ext = chosen;
+      } else if (!target && imageDoc && asNew) {
+        const chosen = await askFormat();
+        if (!chosen) return;
+        if (mimeOf(chosen) !== mimeOf(ext)) ext = chosen;
+      }
+      const filename = `${name}.${ext}`;
+      setBusy(true, imageDoc ? 'Plaatje wordt bewaard…' : 'PDF wordt samengevoegd…');
       // Eerst het hele bestand maken; pas daarna schrijven, zodat het origineel bij een fout heel blijft.
-      const { bytes, removed, formIssues } = await buildPdf(name);
+      const { bytes, removed, formIssues } = await buildResult(name, ext);
       if (target) {
         const w = await target.createWritable();
         try {
@@ -2285,7 +2495,8 @@
         } else {
           // Net als bij "Bewaar als" in andere programma's: verder werken in het nieuwe bestand.
           state.sourceHandle = target;
-          els.fileName.value = sanitizeName(target.name) || name;
+          if (imageDoc) state.imageExt = ext;
+          els.fileName.value = nameWithoutExt(target.name) || name;
           toast(`Bewaard als “${target.name}”`);
         }
       } else {
@@ -2365,6 +2576,27 @@
       } catch (_) { /* geen schijfverwijzing: dan wordt Bewaar een download */ }
       return file;
     })));
+  });
+
+  /* ---------------- Plakken: een plaatje of PDF van het klembord ---------------- */
+  const pastedFiles = new WeakSet();   // geplakte bestanden staan nog nergens op schijf
+  window.addEventListener('paste', (ev) => {
+    const t = ev.target;
+    if (t instanceof HTMLElement && (t.matches('input, textarea, select') || t.isContentEditable)) return;
+    if (document.querySelector('dialog[open]') || crop || els.busy.classList.contains('show')) return;
+    const files = Array.from((ev.clipboardData && ev.clipboardData.files) || []);
+    if (!files.length) return;
+    ev.preventDefault();
+    addFiles(files.map((f) => {
+      let out = f;
+      if (/^image\.\w+$/i.test(f.name)) {   // schermafbeeldingen heten op het klembord altijd 'image.png'
+        const d = new Date(), p = (n) => String(n).padStart(2, '0');
+        const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
+        out = new File([f], `Geplakt ${stamp}.${extOf(f.name)}`, { type: f.type });
+      }
+      pastedFiles.add(out);
+      return out;
+    }));
   });
 
   /* ---------------- Slepen: pagina's herschikken ---------------- */
@@ -2482,7 +2714,15 @@
     const inField = ev.target instanceof HTMLElement && (ev.target.matches('input, textarea, select') || ev.target.isContentEditable);
     const hasDoc = state.entries.length > 0;
 
-    if (els.sigDialog.open || els.pinDialog.open || els.returnDialog.open) return;   // de dialogen regelen hun eigen toetsen
+    if (els.sigDialog.open || els.pinDialog.open || els.returnDialog.open || els.formatDialog.open) return;   // de dialogen regelen hun eigen toetsen
+    if (crop) {
+      if (mod && ['s', 'o', 'z', 'y', 'a'].includes(key.toLowerCase()) && !inField) { ev.preventDefault(); return; }
+      if (inField || mod) return;
+      if (key === 'Escape') { ev.preventDefault(); stopCrop(); }
+      else if (key === 'Enter' && !(ev.target instanceof HTMLButtonElement)) { ev.preventDefault(); applyCrop(); }
+      else if (crop.cropper.nudge(key, ev.shiftKey)) ev.preventDefault();
+      return;
+    }
     if (key === 'Escape' && !els.sigMenu.hidden) { closeSigMenu(); els.btnSign.focus(); return; }
     if (mod && !ev.altKey && key.toLowerCase() === 'o') { ev.preventDefault(); openPicker(); return; }
     if (!hasDoc) return;
@@ -2557,9 +2797,12 @@
     search.pendingFresh = true;
     search.timer = setTimeout(() => runSearch(true), 150);
   });
+  els.btnCrop.addEventListener('click', startCrop);
+  els.btnCropOk.addEventListener('click', applyCrop);
+  els.btnCropCancel.addEventListener('click', stopCrop);
   els.btnClose.addEventListener('click', () => closeDocument(false));
   els.fileName.addEventListener('input', () => { state.dirty = state.dirty || state.entries.length > 0; updateToolbar(); });
-  els.fileName.addEventListener('blur', () => { els.fileName.value = sanitizeName(els.fileName.value) || 'Samengevoegd'; updateToolbar(); });
+  els.fileName.addEventListener('blur', () => { els.fileName.value = docName(); updateToolbar(); });
 
   window.addEventListener('beforeunload', (ev) => {
     if (state.dirty && state.entries.length) { ev.preventDefault(); ev.returnValue = ''; }
@@ -2567,7 +2810,7 @@
 
   /* ---------------- Koppeling met een andere tool op dit websiteadres ----------------
      Een tool op hetzelfde adres (bijvoorbeeld de Informatiemanagement-tool) opent deze pagina met
-     #koppeling in een nieuw tabblad en stuurt er PDF's naartoe. "Terugzetten" stuurt het resultaat
+     #koppeling in een nieuw tabblad en stuurt er PDF's of plaatjes naartoe. "Terugzetten" stuurt het resultaat
      terug. Alleen het venster dat dit tabblad opende én van precies dit websiteadres komt, wordt
      vertrouwd; berichten van andere sites of vensters worden genegeerd. */
   const MAX_LINK_FILES = 50;
@@ -2585,12 +2828,14 @@
   }
 
   // Naam voor het nieuwe bestand: de bron plus wat er is gebeurd, bijvoorbeeld "Contract - ondertekend".
-    function suggestedSuffix() {
+  function suggestedSuffix() {
     if (state.entries.some((e) => e.annos.some((it) => it.type === 'sig'))) return 'ondertekend';
     if ([...state.files.values()].some((f) => f.formValues.size) || state.entries.some((e) => e.annos.length)) return 'ingevuld';
     if (new Set(state.entries.map((e) => e.fileId)).size > 1) return 'samengevoegd';
+    if (state.entries.some((e) => isCropped(state.files.get(e.fileId)))) return 'bijgesneden';
     return 'bewerkt';
   }
+  const isCropped = (f) => !!f.image && f.id !== f.root;
   // De originele naam blijft altijd staan; je kiest alleen wat erachter komt.
   const returnBase = () => link.bron || 'Document';
   const cleanSuffix = (v) => sanitizeName(v).replace(/^[\s-]+/, '');
@@ -2600,10 +2845,11 @@
   }
   function openReturnDialog() {
     if (!link.active || link.busy || !state.entries.length) return;
-    if (!linkOpener()) { toast('Het venster waaruit je deze PDF opende is gesloten. Bewaar het resultaat met Bewaar.', 'error'); return; }
+    if (!linkOpener()) { toast('Het venster waaruit je dit bestand opende is gesloten. Bewaar het resultaat met Bewaar.', 'error'); return; }
     finishEditing();
     els.returnBase.textContent = returnBase();
-    els.returnBase.title = returnBase() + '.pdf';
+    els.returnBase.title = `${returnBase()}.${docExt()}`;
+    els.chipCrop.hidden = !state.entries.some((e) => state.files.get(e.fileId).image);
     els.returnName.value = suggestedSuffix();
     els.returnHint.textContent = `Het resultaat komt als nieuwe bijlage bij ${link.label}. Het origineel blijft bewaard.`;
     markSuffixChips();
@@ -2632,15 +2878,15 @@
   async function returnResult() {
     if (!link.active || link.busy || !state.entries.length) return;
     const opener = linkOpener();
-    if (!opener) { toast('Het venster waaruit je deze PDF opende is gesloten. Bewaar het resultaat met Bewaar.', 'error'); return; }
-    const name = sanitizeName(els.fileName.value) || 'Samengevoegd';
+    if (!opener) { toast('Het venster waaruit je dit bestand opende is gesloten. Bewaar het resultaat met Bewaar.', 'error'); return; }
+    const name = docName(), ext = docExt();
     els.fileName.value = name;
     link.busy = true; updateLinkUi();
-    setBusy(true, 'PDF wordt gemaakt…');
+    setBusy(true, ext === 'pdf' ? 'PDF wordt gemaakt…' : 'Plaatje wordt gemaakt…');
     try {
-      const { bytes, removed, formIssues } = await buildPdf(name);
+      const { bytes, removed, formIssues } = await buildResult(name, ext);
       const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-      opener.postMessage({ type: 'pdftool:resultaat', versie: 1, sessie: link.sessie, naam: name + '.pdf', bytes: buf }, link.origin, [buf]);
+      opener.postMessage({ type: 'pdftool:resultaat', versie: 1, sessie: link.sessie, naam: `${name}.${ext}`, bytes: buf }, link.origin, [buf]);
       if (removed) toast(`Uit veiligheid ${removed === 1 ? 'is 1 script of actief onderdeel' : `zijn ${removed} scripts of actieve onderdelen`} uit het resultaat gehaald.`);
       if (formIssues.length) toast(`Deze formuliervelden konden niet worden ingevuld: ${formIssues.join(', ')}. Controleer het resultaat.`, 'error');
       // Wacht op de bevestiging; komt die niet, dan blijft "nog niet bewaard" staan.
@@ -2664,18 +2910,19 @@
     if (!d || typeof d !== 'object' || d.versie !== 1) return;
     if (d.type === 'im:open') {
       if (typeof d.sessie !== 'string' || d.sessie.length > 100 || !Array.isArray(d.bestanden) || d.bestanden.length > MAX_LINK_FILES) return;
-      if (state.dirty && state.entries.length && !confirm('Er staat nog een document open dat niet is bewaard. Vervangen door de nieuwe PDF?')) return;
+      if (state.dirty && state.entries.length && !confirm('Er staat nog een document open dat niet is bewaard. Vervangen door het nieuwe bestand?')) return;
       const files = [];
       for (const b of d.bestanden) {
         if (!b || !(b.bytes instanceof ArrayBuffer) || typeof b.naam !== 'string') continue;
-        files.push(new File([b.bytes], b.naam.slice(0, 200) || 'Document.pdf', { type: 'application/pdf' }));
+        const naam = b.naam.slice(-200) || 'Document.pdf';
+        files.push(new File([b.bytes], naam, { type: isImageFile({ name: naam, type: '' }) ? mimeOf(extOf(naam)) || '' : 'application/pdf' }));
       }
       closeDocument(true);
       link.active = true;
       link.sessie = d.sessie;
       link.label = typeof d.label === 'string' && d.label.trim() ? `“${d.label.trim().slice(0, 120)}”` : 'de tool waaruit je dit opende';
       updateLinkUi();
-      link.bron = files.length ? (sanitizeName(files[0].name) || '') : '';
+      link.bron = files.length ? nameWithoutExt(files[0].name) : '';
       if (files.length) addFiles(files);
       toast(`Geopend vanuit ${link.label}. Klaar? Klik op Terugzetten.`);
     } else if (d.type === 'im:ontvangen' && link.active && d.sessie === link.sessie) {

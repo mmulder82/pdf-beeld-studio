@@ -96,12 +96,9 @@ main{flex:1;min-height:0;display:flex;position:relative}
 .btn-big:hover{background:var(--accent-hover)}
 a.btn-big{text-decoration:none}
 .framed-card{cursor:default}
-.steps{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:10px;text-align:left;counter-reset:s}
+.steps{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:10px;text-align:left}
 .steps li{display:flex;gap:12px;align-items:flex-start;color:var(--text)}
-.steps li::before{
-  counter-increment:s; content:counter(s); flex:none; width:22px;height:22px;border-radius:50%;
-  display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--accent-soft);color:var(--accent);
-}
+.steps li::before{content:"";flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--accent)}
 .privacy{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:24px;color:var(--muted);font-size:12px}
 .privacy svg{width:15px;height:15px}
 .load-error{color:var(--danger);font-weight:600;margin-top:16px}
@@ -167,6 +164,36 @@ a.btn-big{text-decoration:none}
   font-variant-numeric:tabular-nums; pointer-events:none; opacity:0; transition:opacity .25s;
 }
 .page-indicator.show{opacity:1}
+
+/* ---------- Plaatjes en bijsnijden ---------- */
+/* Eén los plaatje: geen zijbalk, en het plaatje past altijd in het venster (100cqh = hoogte van de weergave). */
+.viewer{container-type:size}
+.is-image .page,.page.cropping{max-width:calc(100cqh * var(--ar))}
+.is-image .workspace{grid-template-columns:minmax(0,1fr)}
+.is-image .sidebar,.is-image #btnDelete,.is-image #btnSearch,.is-image .page-indicator{display:none}
+.is-image .pages{min-height:100%;justify-content:center}
+.crop-layer{position:absolute;inset:0;z-index:5;cursor:crosshair;touch-action:none}
+.crop-shade{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.crop-shade div{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
+.crop-frame{position:absolute;outline:none;cursor:move;box-shadow:0 0 0 1px #fff,0 0 0 2px rgba(0,0,0,.6)}
+.crop-frame:focus-visible{box-shadow:0 0 0 2px var(--accent),0 0 0 3px #fff}
+.crop-grip{position:absolute;width:24px;height:24px;margin:-12px;touch-action:none}
+.crop-grip::before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.crop-n{left:50%;top:0;cursor:ns-resize}
+.crop-s{left:50%;top:100%;cursor:ns-resize}
+.crop-w{left:0;top:50%;cursor:ew-resize}
+.crop-e{left:100%;top:50%;cursor:ew-resize}
+.crop-nw{left:0;top:0;cursor:nwse-resize}
+.crop-se{left:100%;top:100%;cursor:nwse-resize}
+.crop-ne{left:100%;top:0;cursor:nesw-resize}
+.crop-sw{left:0;top:100%;cursor:nesw-resize}
+.crop-bar{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:4px;
+  padding:6px 6px 6px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--border);box-shadow:0 8px 28px rgba(0,0,0,.2);
+}
+.crop-size{min-width:15ch;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cropping .actions,.cropping .sidebar{opacity:.45}
+.cropping .toasts{bottom:76px}
 
 /* ---------- Zoeken ---------- */
 .search-bar{
@@ -338,17 +365,18 @@ select.field-ctl{padding:0}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* Gekoppeld (met Terugzetten) is de werkbalk breder: labels eerder verbergen. */
-@media (max-width: 1360px){
+@media (max-width: 1480px){
   body.linked .tb-btn:not(.primary) .lbl{display:none}
   body.linked .tb-btn:not(.primary){padding:0 7px}
 }
-@media (max-width: 1200px){
+@media (max-width: 1320px){
   .tb-btn:not(.primary) .lbl{display:none}
   .tb-btn:not(.primary){padding:0 7px}
 }
 @media (max-width: 760px){
   .workspace{grid-template-columns:minmax(0,1fr)}
-  .viewer-wrap{display:none}
+  body:not(.is-image) .viewer-wrap{display:none}
+  .viewer{padding:20px 16px 72px}
   .searching .workspace{grid-template-rows:auto minmax(0,1fr)}
   .search-bar{position:static;width:auto;border-width:0 0 1px;border-radius:0;box-shadow:none;padding:8px 12px}
   .sidebar{border-right:0}
