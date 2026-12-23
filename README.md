@@ -123,6 +123,8 @@ README.md      deze uitleg
 4. Kies bij **Source** voor **Deploy from a branch**, branch **main**, map **/ (root)**, en klik op **Save**.
 5. Na een minuut staat de tool op `https://<gebruikersnaam>.github.io/pdf-beeld-studio/`.
 
+**Bij elke nieuwe versie:** verhoog het nummer achter `?v=` bij `app.css` en `app.js` in `index.html`, en bij `beeld.js` bovenin `app.js`. Browsers bewaren bestanden een tijdje; door het nieuwe nummer halen ze meteen de nieuwe versie op.
+
 Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de tool moet via een webadres (https) worden geopend.
 
 ## Veiligheid

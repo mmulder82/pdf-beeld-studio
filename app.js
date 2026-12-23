@@ -3,7 +3,7 @@
 import {
   IMAGE_ACCEPT, canWriteWebp, createCropper, encodeImage, extOf, isImageFile, mimeOf, pageSize, readImage, saveExt,
   stripImageExt, unrotateRect,
-} from './beeld.js';
+} from './beeld.js?v=2026-12-23';   // versie gelijk houden aan index.html
 
 (async () => {
   'use strict';
