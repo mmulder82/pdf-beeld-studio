@@ -1,12 +1,13 @@
-﻿# PDF-tool
+﻿# PDF & Beeld Studio
 
-Een eenvoudige webtool om PDF-bestanden samen te voegen, te ondertekenen en in te vullen. Hij werkt zoals de miniatuurzijbalk in **Voorvertoning** (Preview) op de Mac.
+Een eenvoudige webtool om PDF-bestanden samen te voegen, te ondertekenen en in te vullen, en om plaatjes bij te snijden. Hij werkt zoals de miniatuurzijbalk in **Voorvertoning** (Preview) op de Mac.
 
 - Het **eerste** PDF-bestand dat je opent is de **bron**.
 - PDF's die je daarna in de zijbalk sleept (of toevoegt met **Toevoegen**), komen **achteraan** bij.
 - Pagina's kun je daarna verslepen, draaien en verwijderen.
 - Met **Onderteken** zet je je handtekening op een pagina. Je handtekening wordt lokaal in je browser bewaard.
 - Met **Tekst** vul je een PDF in, ook als het geen echt formulier is. Echte formuliervelden kun je direct invullen.
+- Een **plaatje** (JPG, PNG of WebP) snijd je bij en bewaar je weer als plaatje. Of je voegt het als pagina toe aan een PDF.
 - Met **Zoeken** vind je tekst in alle pagina's, ook als je meerdere PDF's hebt samengevoegd.
 - Met **Bewaar** werk je het originele bronbestand bij, net als in Voorvertoning (in Edge en Chrome). Met **Bewaar als…** maak je een nieuw bestand.
 
@@ -16,11 +17,13 @@ Alles gebeurt in je eigen browser. Bestanden worden nergens naartoe geüpload.
 
 | Wat | Hoe |
 | --- | --- |
-| Bron openen | Sleep een PDF in het venster, of klik op **Kies een PDF…** |
+| Bron openen | Sleep een PDF in het venster, of klik op **Kies een bestand…** |
 | Pagina's achteraan toevoegen | Sleep een of meer PDF's in het venster of op het vak onderaan de zijbalk, of klik op **Toevoegen** |
 | Pagina's selecteren | Klik; Ctrl/⌘-klik voor losse pagina's; Shift-klik voor een reeks; Ctrl/⌘+A voor alles |
 | Volgorde wijzigen | Sleep miniaturen in de zijbalk, of Alt+↑ / Alt+↓ |
 | Draaien | De draaiknoppen in de werkbalk |
+| Plaatje openen | Sleep het in het venster, kies het met **Kies een bestand…**, of plak het met Ctrl/⌘+V |
+| Plaatje bijsnijden | **Bijsnijden**, sleep een kader en klik op **Snijd bij** (Enter). Esc annuleert |
 | Verwijderen | Delete of Backspace, of de knop **Verwijder** |
 | Herstellen / opnieuw | Ctrl/⌘+Z en Ctrl/⌘+Shift+Z (of Ctrl+Y) |
 | Ondertekenen | **Onderteken** → kies een bewaarde handtekening of **Nieuwe handtekening…** |
@@ -35,6 +38,19 @@ Alles gebeurt in je eigen browser. Bestanden worden nergens naartoe geüpload.
 | Bewaren als nieuw bestand | **Bewaar als…** of Ctrl/⌘+Shift+S |
 
 Het gekleurde bolletje bij elke miniatuur laat zien uit welk bestand een pagina komt. Onderaan de zijbalk staat welke kleur bij welk bestand hoort.
+
+## Plaatjes bijsnijden
+
+Open een plaatje en klik op **Bijsnijden**. Trek een kader over het deel dat je wilt houden. Sleep daarna de randen of hoeken om het bij te stellen, of sleep het hele kader. Onderaan zie je de afmetingen in pixels. **Snijd bij** voert het uit; met Ctrl/⌘+Z maak je het ongedaan. Met het toetsenbord: pijltjes verplaatsen het kader, Shift met een pijltje maakt het groter of kleiner.
+
+- **Een los plaatje blijft een plaatje.** **Bewaar** gebruikt hetzelfde bestandstype. Met **Bewaar als…** kies je ook een ander type: JPG, PNG, WebP of PDF.
+- **Plaatje en PDF samen.** Voeg je er een PDF of een tweede plaatje bij, dan wordt het document een PDF. Elk plaatje is een pagina. Zo'n pagina kun je nog steeds bijsnijden.
+- Je kunt een plaatje ook draaien, er tekst op zetten en ondertekenen.
+- **Wat je wegsnijdt, is echt weg** uit het bewaarde bestand. Verborgen gegevens zoals de locatie en het cameratype gaan er ook uit. Pas op met **Bewaar**: dat overschrijft in Edge en Chrome het origineel.
+- Een JPG of WebP wordt bij het bewaren opnieuw gecomprimeerd, met hoge kwaliteit.
+- Ook GIF, BMP en AVIF kun je openen. Die bewaar je als PNG; van een bewegende GIF blijft alleen het eerste beeld over.
+- **HEIC-foto's** van een iPhone openen alleen in Safari. Ze worden bewaard als JPG.
+- Pagina's van een gewone PDF kun je niet bijsnijden. In een PDF wordt de rand dan alleen verborgen, terwijl de inhoud erachter in het bestand blijft zitten.
 
 ## Ondertekenen en invullen
 
@@ -78,13 +94,13 @@ In **Edge en Chrome** onthoudt de tool welk bestand de bron is. **Bewaar** schri
 
 ## Koppeling met de Informatiemanagement-tool
 
-De [Informatiemanagement-tool](https://mmulder82.github.io/informatiemanagement-tool/) kan een PDF-bijlage direct in deze tool openen.
+De [Informatiemanagement-tool](https://mmulder82.github.io/informatiemanagement-tool/) kan een PDF of plaatje uit de bijlagen direct in deze tool openen.
 
-- Achter een PDF-bijlage van een activiteit of van een registratie bij Externe inhuur klik je op **Openen in PDF-tool**. Zijn er meerdere PDF's, dan kun je ook **PDF's samenvoegen** kiezen. Deze tool opent dan in een nieuw tabblad, met de PDF('s) al geladen.
-- Klaar met ondertekenen, invullen of samenvoegen? Klik op **Terugzetten**. De originele naam blijft staan; je kiest alleen een toevoeging, bijvoorbeeld *Contract - ondertekend*. De tool stelt zelf een toevoeging voor op basis van wat je hebt gedaan. Met de knoppen *ondertekend*, *ingevuld*, *samengevoegd* en *bewerkt* kies je met één klik een andere, of je typt zelf iets.
+- Achter een PDF of plaatje bij de bijlagen van een activiteit of van een registratie bij Externe inhuur klik je op **Openen in PDF & Beeld Studio**. Zijn er meerdere PDF's, dan kun je ook **PDF's samenvoegen** kiezen. Deze tool opent dan in een nieuw tabblad, met de PDF('s) al geladen.
+- Klaar met ondertekenen, invullen of samenvoegen? Klik op **Terugzetten**. De originele naam blijft staan; je kiest alleen een toevoeging, bijvoorbeeld *Contract - ondertekend*. De tool stelt zelf een toevoeging voor op basis van wat je hebt gedaan. Met de knoppen *ondertekend*, *ingevuld*, *samengevoegd*, *bijgesneden* en *bewerkt* kies je met één klik een andere, of je typt zelf iets.
 - Het resultaat komt als nieuwe bijlage bij de activiteit. Het origineel blijft ongewijzigd.
 - **Bewaar** en **Bewaar als…** werken gewoon, als je het resultaat (ook) zelf ergens wilt bewaren.
-- De koppeling werkt alleen tussen tools op **hetzelfde websiteadres**, bijvoorbeeld `https://<gebruikersnaam>.github.io/pdf-tool/` en `https://<gebruikersnaam>.github.io/informatiemanagement-tool/`. Berichten van andere websites of van andere vensters dan het venster dat deze tool opende, worden genegeerd. Zo kan geen andere website je een PDF laten ondertekenen en het resultaat ophalen.
+- De koppeling werkt alleen tussen tools op **hetzelfde websiteadres**, bijvoorbeeld `https://<gebruikersnaam>.github.io/pdf-beeld-studio/` en `https://<gebruikersnaam>.github.io/informatiemanagement-tool/`. Berichten van andere websites of van andere vensters dan het venster dat deze tool opende, worden genegeerd. Zo kan geen andere website je een PDF laten ondertekenen en het resultaat ophalen.
 - De bestanden gaan rechtstreeks van het ene tabblad naar het andere, in je eigen browser. Er wordt niets geüpload.
 
 ## Op GitHub Pages zetten
@@ -94,17 +110,18 @@ De tool bestaat uit deze bestanden:
 ```
 index.html     de pagina
 app.js         de werking
+beeld.js       plaatjes lezen, omzetten en bijsnijden
 app.css        de opmaak
 lib/           pdf.js en pdf-lib (zie lib/VERSIES.md)
 .nojekyll      zorgt dat GitHub de bestanden ongewijzigd publiceert
 README.md      deze uitleg
 ```
 
-1. Maak op GitHub een nieuwe repository aan (bijvoorbeeld `pdf-samenvoegen`).
+1. Maak op GitHub een nieuwe repository aan (bijvoorbeeld `pdf-beeld-studio`).
 2. Upload **alle** bestanden en de map `lib` naar de hoofdmap van de repository. Via de website kan dat door ze naar **Add file → Upload files** te slepen. Het bestand `.nojekyll` is in Windows Verkenner soms verborgen; het is niet strikt nodig.
 3. Ga naar **Settings → Pages**.
 4. Kies bij **Source** voor **Deploy from a branch**, branch **main**, map **/ (root)**, en klik op **Save**.
-5. Na een minuut staat de tool op `https://<gebruikersnaam>.github.io/pdf-samenvoegen/`.
+5. Na een minuut staat de tool op `https://<gebruikersnaam>.github.io/pdf-beeld-studio/`.
 
 Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de tool moet via een webadres (https) worden geopend.
 
@@ -136,6 +153,6 @@ Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de
 - Bladwijzers (inhoudsopgave) blijven niet behouden. Formulieren zijn na het bewaren niet meer invulbaar; wat je hebt ingevuld staat vast in de pagina.
 - Bestaande digitale handtekeningen (met certificaat) in een bron-PDF zijn na het bewaren niet meer geldig, omdat het bestand opnieuw wordt opgebouwd.
 - Titel, auteur en onderwerp van het bronbestand worden overgenomen.
-- Op een smal scherm (telefoon) zie je alleen het miniatuuroverzicht; slepen van pagina's werkt daar niet met aanraken.
+- Op een smal scherm (telefoon) zie je van een PDF alleen het miniatuuroverzicht; een los plaatje kun je daar wel bijsnijden; slepen van pagina's werkt daar niet met aanraken.
 - Bijlagen die in een PDF zijn ingesloten (paperclip-annotaties) gaan wel mee naar het resultaat.
 - Sommige Aziatische tekst kan in de voorvertoning verkeerd worden getoond. In het samengevoegde bestand is die tekst gewoon goed. Zoeken in die tekst kan ook onvolledig zijn.
