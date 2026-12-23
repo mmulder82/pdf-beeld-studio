@@ -193,7 +193,7 @@ a.btn-big{text-decoration:none}
 }
 .crop-size{min-width:15ch;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cropping .actions,.cropping .sidebar{opacity:.45}
-.cropping .toasts{bottom:76px}
+.cropping .toasts,.redacting .toasts{bottom:76px}
 
 /* ---------- Zoeken ---------- */
 .search-bar{
@@ -238,6 +238,15 @@ img.anno-inner{max-width:none;user-select:none;-webkit-user-drag:none}
 }
 .anno-tool:hover{background:rgba(255,255,255,.16)}
 .anno-tool.swatch-blue{color:#7fa6ff}
+/* Lakken: zwarte vlakken; het geselecteerde vlak is iets doorzichtig, zodat je ziet wat eronder staat */
+.anno-redact{background:#000;border-radius:0}
+.viewer .anno-redact.active,.viewer .anno-redact:hover{background:rgba(0,0,0,.72)}
+.redacting .page{cursor:crosshair;touch-action:none}
+.redacting .form-layer *,.redacting .anno-text,.redacting .anno-sig{pointer-events:none}
+.redact-draw{position:absolute;z-index:4;background:rgba(0,0,0,.6);outline:1px solid #fff;pointer-events:none}
+.redact-hint{color:var(--muted);white-space:nowrap}
+.tb-btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.search-redact{margin:4px 0 0;height:30px;font-weight:600;color:var(--accent)}
 .anno-handle{
   position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;border-radius:50%;display:none;
   background:var(--accent);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:nwse-resize;
@@ -365,11 +374,11 @@ select.field-ctl{padding:0}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* Gekoppeld (met Terugzetten) is de werkbalk breder: labels eerder verbergen. */
-@media (max-width: 1480px){
+@media (max-width: 1570px){
   body.linked .tb-btn:not(.primary) .lbl{display:none}
   body.linked .tb-btn:not(.primary){padding:0 7px}
 }
-@media (max-width: 1320px){
+@media (max-width: 1410px){
   .tb-btn:not(.primary) .lbl{display:none}
   .tb-btn:not(.primary){padding:0 7px}
 }

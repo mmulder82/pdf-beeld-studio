@@ -8,6 +8,7 @@ Een eenvoudige webtool om PDF-bestanden samen te voegen, te ondertekenen en in t
 - Met **Onderteken** zet je je handtekening op een pagina. Je handtekening wordt lokaal in je browser bewaard.
 - Met **Tekst** vul je een PDF in, ook als het geen echt formulier is. Echte formuliervelden kun je direct invullen.
 - Een **plaatje** (JPG, PNG of WebP) snijd je bij en bewaar je weer als plaatje. Of je voegt het als pagina toe aan een PDF.
+- Met **Lakken** maak je gegevens zwart. Wat eronder stond, zit daarna echt niet meer in het bewaarde bestand.
 - Met **Zoeken** vind je tekst in alle pagina's, ook als je meerdere PDF's hebt samengevoegd.
 - Met **Bewaar** werk je het originele bronbestand bij, net als in Voorvertoning (in Edge en Chrome). Met **Bewaar als…** maak je een nieuw bestand.
 
@@ -33,6 +34,7 @@ Alles gebeurt in je eigen browser. Bestanden worden nergens naartoe geüpload.
 | Tekst aanpassen | Klik nog eens op het tekstvak (of dubbelklik); met A− / A+ en ● wijzig je grootte en kleur |
 | Handtekening of tekst verwijderen | Selecteren en Delete, of ✕ |
 | Formulier invullen | Klik in de lichtblauwe velden |
+| Lakken | **Lakken** en sleep over wat weg moet. Of zoek een naam en klik op **Lak alle resultaten** |
 | Zoeken | **Zoeken** of Ctrl/⌘+F. Enter gaat naar het volgende resultaat, Shift+Enter naar het vorige, Esc sluit |
 | Bewaren in het origineel | **Bewaar** of Ctrl/⌘+S |
 | Bewaren als nieuw bestand | **Bewaar als…** of Ctrl/⌘+Shift+S |
@@ -51,6 +53,18 @@ Open een plaatje en klik op **Bijsnijden**. Trek een kader over het deel dat je 
 - Ook GIF, BMP en AVIF kun je openen. Die bewaar je als PNG; van een bewegende GIF blijft alleen het eerste beeld over.
 - **HEIC-foto's** van een iPhone openen alleen in Safari. Ze worden bewaard als JPG.
 - Pagina's van een gewone PDF kun je niet bijsnijden. In een PDF wordt de rand dan alleen verborgen, terwijl de inhoud erachter in het bestand blijft zitten.
+
+## Lakken
+
+Klik op **Lakken** en sleep een vlak over wat weg moet. Klik daarna op **Klaar**. Een vlak kun je nog verplaatsen, groter of kleiner maken en met ✕ of Delete verwijderen. Ga je er met de muis overheen, dan zie je vaag wat eronder staat.
+
+Staat een naam op meer plekken? Zoek hem met **Zoeken** en klik op **Lak alle resultaten**. Het zoeken vindt geen tekst in een scan en geen andere schrijfwijzen, dus loop het document altijd zelf na.
+
+- **Een gelakte pagina wordt een plaatje.** Alleen dan is zeker dat er niets onder het zwart achterblijft. De tekst van die pagina is daarna niet meer te selecteren, te doorzoeken of voor te lezen door een schermlezer. Pagina's zonder zwarte vlakken blijven gewone tekst.
+- **Titel, auteur en onderwerp** van het bronbestand gaan niet mee, want ook daar kan een naam in staan. Kijk zelf of er een naam in de bestandsnaam staat.
+- **Het origineel blijft heel.** Bewaar maakt een nieuw bestand met *- gelakt* achter de naam.
+- Zolang het document openstaat, kun je het lakken nog ongedaan maken. In het bewaarde bestand kan dat niet meer.
+- Ook een los plaatje kun je lakken. Dat blijft een plaatje.
 
 ## Ondertekenen en invullen
 
@@ -97,7 +111,7 @@ In **Edge en Chrome** onthoudt de tool welk bestand de bron is. **Bewaar** schri
 De [Informatiemanagement-tool](https://mmulder82.github.io/informatiemanagement-tool/) kan een PDF of plaatje uit de bijlagen direct in deze tool openen.
 
 - Achter een PDF of plaatje bij de bijlagen van een activiteit of van een registratie bij Externe inhuur klik je op **Openen in PDF & Beeld Studio**. Zijn er meerdere PDF's, dan kun je ook **PDF's samenvoegen** kiezen. Deze tool opent dan in een nieuw tabblad, met de PDF('s) al geladen.
-- Klaar met ondertekenen, invullen of samenvoegen? Klik op **Terugzetten**. De originele naam blijft staan; je kiest alleen een toevoeging, bijvoorbeeld *Contract - ondertekend*. De tool stelt zelf een toevoeging voor op basis van wat je hebt gedaan. Met de knoppen *ondertekend*, *ingevuld*, *samengevoegd*, *bijgesneden* en *bewerkt* kies je met één klik een andere, of je typt zelf iets.
+- Klaar met ondertekenen, invullen of samenvoegen? Klik op **Terugzetten**. De originele naam blijft staan; je kiest alleen een toevoeging, bijvoorbeeld *Contract - ondertekend*. De tool stelt zelf een toevoeging voor op basis van wat je hebt gedaan. Met de knoppen *ondertekend*, *ingevuld*, *samengevoegd*, *bijgesneden*, *gelakt* en *bewerkt* kies je met één klik een andere, of je typt zelf iets.
 - Het resultaat komt als nieuwe bijlage bij de activiteit. Het origineel blijft ongewijzigd.
 - **Bewaar** en **Bewaar als…** werken gewoon, als je het resultaat (ook) zelf ergens wilt bewaren.
 - De koppeling werkt alleen tussen tools op **hetzelfde websiteadres**, bijvoorbeeld `https://<gebruikersnaam>.github.io/pdf-beeld-studio/` en `https://<gebruikersnaam>.github.io/informatiemanagement-tool/`. Berichten van andere websites of van andere vensters dan het venster dat deze tool opende, worden genegeerd. Zo kan geen andere website je een PDF laten ondertekenen en het resultaat ophalen.
@@ -134,6 +148,7 @@ Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de
 - **Content-Security-Policy.** De pagina mag alleen code, lettertypen en gegevens van de eigen website laden en geen verbinding maken met andere servers. GitHub Pages kan geen beveiligingsheaders meesturen, dus de regels staan in een meta-tag. Die geldt voor de pagina zelf, niet voor de achtergrondworker van pdf.js; dat is ongewijzigde code van Mozilla, van deze eigen website.
 - **Scripts in PDF's worden niet uitgevoerd.** pdf.js tekent alleen de pagina's. Het onderdeel om PDF-scripts uit te voeren is bewust niet meegeleverd.
 - **Scripts gaan er bij het bewaren uit.** JavaScript, het starten van programma's, het versturen van formulieren en andere actieve onderdelen worden uit het resultaat verwijderd. Gewone links naar een webadres of naar een pagina blijven werken. Zit er een script vast aan een link, dan gaat de hele link eruit.
+- **Verwijderde en gelakte pagina's zijn echt weg.** Bij het bewaren gaat alles eruit wat niet bij een pagina van het resultaat hoort. Een link naar een andere pagina kan anders ongemerkt een kopie van die pagina meenemen.
 - **Niet binnen een andere website.** Wordt de tool in een frame van een andere website getoond, dan weigert hij te werken en biedt hij aan om zichzelf in een eigen venster te openen (tegen clickjacking).
 - **Handtekeningen blijven op je eigen apparaat.** Ze staan in de opslag van de browser (localStorage) en gaan nergens naartoe, ook niet naar GitHub. Wel geldt:
   - Browsers verdelen die opslag per websiteadres, niet per pagina. Alle GitHub Pages-sites van één account staan op hetzelfde adres (`https://<gebruikersnaam>.github.io/…`) en delen dus dezelfde opslag. JavaScript op een andere site van dat account kan, als je die site in dezelfde browser opent, je bewaarde handtekening lezen. Zet de tool daarom bij voorkeur in een eigen GitHub-account of -organisatie zonder andere sites, of op een eigen (sub)domein.
@@ -149,12 +164,16 @@ Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de
 - [pdf-lib](https://pdf-lib.js.org/) 1.17.1 om de pagina's samen te voegen.
 - pdf.js 6 gebruikt nieuwe browserfuncties: gebruik een actuele versie van Edge, Chrome, Firefox of Safari.
 
+## Testen
+
+De tests staan in `tests/` en draaien bij elke wijziging vanzelf op GitHub. Zelf draaien (met Node.js en Playwright): `node --test "tests/*.test.cjs"`.
+
 ## Beperkingen
 
 - Beveiligde (versleutelde) of met een wachtwoord beschermde PDF's kunnen niet worden samengevoegd. Haal eerst de beveiliging eraf.
 - Bladwijzers (inhoudsopgave) blijven niet behouden. Formulieren zijn na het bewaren niet meer invulbaar; wat je hebt ingevuld staat vast in de pagina.
 - Bestaande digitale handtekeningen (met certificaat) in een bron-PDF zijn na het bewaren niet meer geldig, omdat het bestand opnieuw wordt opgebouwd.
-- Titel, auteur en onderwerp van het bronbestand worden overgenomen.
+- Titel, auteur en onderwerp van het bronbestand worden overgenomen, behalve bij een gelakt document.
 - Op een smal scherm (telefoon) zie je van een PDF alleen het miniatuuroverzicht; een los plaatje kun je daar wel bijsnijden; slepen van pagina's werkt daar niet met aanraken.
 - Bijlagen die in een PDF zijn ingesloten (paperclip-annotaties) gaan wel mee naar het resultaat.
 - Sommige Aziatische tekst kan in de voorvertoning verkeerd worden getoond. In het samengevoegde bestand is die tekst gewoon goed. Zoeken in die tekst kan ook onvolledig zijn.
