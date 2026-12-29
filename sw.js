@@ -11,6 +11,7 @@ const BESTANDEN = [
   'icons/app-512.png',
   'icons/app-maskable-512.png',
   'icons/apple-touch-icon.png',
+  'ocr.js',
   'lib/pdf-lib/dist/pdf-lib.esm.min.js',
   'lib/pdfjs-dist/build/pdf.min.mjs',
   'lib/pdfjs-dist/build/pdf.worker.min.mjs',
@@ -34,6 +35,10 @@ const BESTANDEN = [
   'lib/pdfjs-dist/wasm/openjpeg_nowasm_fallback.js',
   'lib/pdfjs-dist/wasm/qcms_bg.wasm',
   'manifest.webmanifest',
+  'lib/tesseract/nld.traineddata.gz',
+  'lib/tesseract/tesseract-core-simd-lstm.wasm.js',
+  'lib/tesseract/tesseract.esm.min.js',
+  'lib/tesseract/worker.min.js',
 ];
 
 const zonderVersie = (url) => { const u = new URL(url); u.search = ''; u.hash = ''; return u.href; };

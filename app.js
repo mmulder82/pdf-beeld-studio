@@ -3,7 +3,8 @@
 import {
   IMAGE_ACCEPT, canWriteWebp, createCropper, encodeImage, extOf, isImageFile, mimeOf, pageSize, readImage, saveExt,
   stripImageExt, unrotateRect,
-} from './beeld.js?v=2026-12-29';   // versie gelijk houden aan index.html
+} from './beeld.js?v=2026-12-29b';   // versie gelijk houden aan index.html
+import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=2026-12-29b';
 
 (async () => {
   'use strict';
@@ -41,7 +42,8 @@ import {
     btnSearch: $('btnSearch'), searchBar: $('searchBar'), searchInput: $('searchInput'), searchCount: $('searchCount'),
     searchNote: $('searchNote'), btnSearchPrev: $('btnSearchPrev'), btnSearchNext: $('btnSearchNext'), btnSearchClose: $('btnSearchClose'),
     btnCrop: $('btnCrop'), cropBar: $('cropBar'), cropSize: $('cropSize'), btnCropOk: $('btnCropOk'), btnCropCancel: $('btnCropCancel'),
-    btnRedact: $('btnRedact'), redactBar: $('redactBar'), btnRedactDone: $('btnRedactDone'), btnRedactHits: $('btnRedactHits'), chipRedact: $('chipRedact'),
+    btnRedact: $('btnRedact'), redactBar: $('redactBar'), btnRedactDone: $('btnRedactDone'), btnRedactHits: $('btnRedactHits'),
+    ocrBar: $('ocrBar'), ocrText: $('ocrText'), btnOcr: $('btnOcr'), btnOcrClose: $('btnOcrClose'), btnOcrSearch: $('btnOcrSearch'), chipOcr: $('chipOcr'), chipRedact: $('chipRedact'),
     actions: $('actions'), titleExt: $('titleExt'), returnExt: $('returnExt'), chipCrop: $('chipCrop'),
     formatDialog: $('formatDialog'), formatSelect: $('formatSelect'), btnFormatOk: $('btnFormatOk'), btnFormatCancel: $('btnFormatCancel'),
   };
@@ -1482,6 +1484,7 @@ import {
     noText: 0,          // pagina's zonder doorzoekbare tekst (meestal scans)
     active: null,       // { e, i }
   };
+  const OCR_ASCENT = 0.85;
   const BREAK = '\u0001';   // regeleinde na een afbreekstreepje
   const measureCtx = document.createElement('canvas').getContext('2d');
 
@@ -1547,7 +1550,29 @@ import {
         if (/\p{L}-$/u.test(text)) add(BREAK, n, pos); else add(' ', n, pos);
       }
     }
+    // Herkende tekst van een scan (zie Tekst herkennen)
+    for (const line of (file.ocr && file.ocr.get(pageIndex)) || []) {
+      if (text && !text.endsWith(' ') && !text.endsWith(BREAK)) add(' ', items.length, 0);
+      line.forEach((w, i) => {
+        const n = items.push(ocrItem(w)) - 1;
+        let pos = 0;
+        for (const c of w.text) { add(foldText(c), n, pos); pos += c.length; }
+        add(i === line.length - 1 && /\p{L}-$/u.test(text) ? BREAK : ' ', n, pos);
+      });
+    }
     return { text, from, items };
+  }
+
+  // Een herkend woord als stuk tekst voor het zoeken: beginpunt op de basislijn en de leesrichting.
+  function ocrItem(w) {
+    const [cw, ch] = contentDims(w);
+    const size = ch / (OCR_ASCENT + 0.22), a = w.rot * Math.PI / 180;
+    const cos = Math.round(Math.cos(a)), sin = Math.round(Math.sin(a));
+    const dx = -cw / 2, dy = ch / 2 - 0.22 * size;   // vanaf het midden, in de richting van de tekst
+    return {
+      str: w.text, w: cw, rtl: false, font: 'Helvetica, Arial, sans-serif', ascent: OCR_ASCENT,
+      m: [size * cos, size * sin, size * sin, -size * cos, w.x + w.w / 2 + dx * cos - dy * sin, w.y + w.h / 2 + dx * sin + dy * cos],
+    };
   }
 
   // Het vlak (basisruimte) van de tekens a..b van een stuk tekst.
@@ -1739,6 +1764,7 @@ import {
         ? 'Deze PDF bevat geen doorzoekbare tekst. Waarschijnlijk is het een scan.'
         : `${pagesWord(search.noText)} zonder doorzoekbare tekst (bijvoorbeeld een scan).`;
     }
+    els.btnOcrSearch.hidden = !note || !!ocr.run;
     els.searchNote.textContent = note;
     els.searchNote.hidden = !note;
   }
@@ -1828,6 +1854,130 @@ import {
       toast(`${pagesWord(added.length)}${files > 1 ? ` uit ${files} bestanden` : ''} achteraan toegevoegd${wasImage ? '. Het document is nu een PDF' : ''}`, 'info', { label: 'Herstel', run: undo });
     }
     if (errors.length) toast(errors.join('\n'), 'error');
+    offerOcr();
+  }
+
+  /* ---------------- Tekst herkennen in scans ---------------- */
+  // De herkende woorden staan per bestand en pagina in file.ocr (basisruimte, met de draaiing van de tekst).
+  // Zoeken en lakken gebruiken ze meteen; bij het bewaren komen ze onzichtbaar over de scan te liggen.
+  const MAX_OCR_PIXELS = 14e6;
+  const ocr = { run: null, check: 0, dismissed: false };
+
+  const isScan = async (e, always) => {
+    const file = state.files.get(e.fileId);
+    if (!file || (file.ocr && file.ocr.has(e.pageIndex))) return false;
+    const { text } = await pageText(e);
+    if (always) return !text.trim();
+    if (file.image || text.trim().length > 80) return false;   // een stempel op een scan mag; een plaatje bieden we niet uit onszelf aan
+    if (!file.scans) file.scans = new Map();
+    if (!file.scans.has(e.pageIndex)) {
+      file.scans.set(e.pageIndex, file.pdf.getPage(e.pageIndex + 1).then((page) => imageCoverage(page, pdfjsLib.OPS)).then((c) => c > 0.5).catch(() => false));
+    }
+    return file.scans.get(e.pageIndex);
+  };
+
+  async function findScans(always) {
+    const found = [], seen = new Set();
+    for (const e of [...state.entries]) {
+      const key = `${e.fileId}/${e.pageIndex}`;
+      if (seen.has(key) || e.annos.some((it) => it.type === 'redact')) continue;
+      seen.add(key);
+      if (await isScan(e, always) && e.alive) found.push(e);
+    }
+    return found;
+  }
+
+  // Na het openen op de achtergrond kijken of er scans bij zitten.
+  async function offerOcr() {
+    const check = ++ocr.check;
+    if (ocr.run || ocr.dismissed) return;
+    let scans = [];
+    try { scans = await findScans(false); } catch (err) { console.warn(err); }
+    if (check !== ocr.check || ocr.run) return;
+    els.ocrBar.hidden = !scans.length || ocr.dismissed;
+    els.ocrText.textContent = scans.length === state.entries.length && scans.length > 1
+      ? 'Deze PDF is een scan. De tekst is nog niet te doorzoeken.'
+      : `${scans.length === 1 ? 'Eén pagina is' : `${scans.length} pagina's zijn`} een scan. De tekst is nog niet te doorzoeken.`;
+    els.btnOcr.textContent = 'Herken tekst';
+  }
+
+  async function startOcr(always = false) {
+    if (ocr.run) return;
+    finishEditing();
+    stopCrop();
+    const run = ocr.run = { stopped: false };
+    els.ocrBar.hidden = false;
+    els.btnOcr.textContent = 'Stop';
+    els.ocrText.textContent = 'Tekst herkennen wordt voorbereid…';
+    updateSearchUi();
+    let done = 0, words = 0, failed = false;
+    try {
+      const todo = await findScans(false);
+      if (always) for (const e of await findScans(true)) if (!todo.includes(e)) todo.push(e);
+      for (const e of todo) {
+        if (run.stopped) break;
+        els.ocrText.textContent = `Tekst herkennen… pagina ${done + 1} van ${todo.length}`;
+        const file = state.files.get(e.fileId);
+        if (!file || !e.alive) continue;
+        const lines = await ocrPage(file, e);
+        if (ocr.run !== run) break;
+        if (!file.ocr) file.ocr = new Map();
+        file.ocr.set(e.pageIndex, lines);
+        file.textIndex.delete(e.pageIndex);
+        words += lines.reduce((n, l) => n + l.length, 0);
+        done++;
+      }
+    } catch (err) {
+      if (!run.stopped) { failed = true; console.error(err); }
+    }
+    if (ocr.run !== run) {   // het document is intussen gesloten
+      if (!ocr.run) stopOcr();
+      return;
+    }
+    ocr.run = null;
+    els.ocrBar.hidden = true;
+    await stopOcr();
+    if (words) markDirty();
+    refreshSearch();
+    updateSearchUi();
+    if (failed) toast('Tekst herkennen is mislukt. Controleer je internetverbinding en probeer het opnieuw.', 'error');
+    else if (done && !words) toast('Er is geen tekst gevonden. Staat de pagina scheef of op zijn kop? Draai hem eerst recht.');
+    else if (done) {
+      toast(`Tekst herkend op ${pagesWord(done)}. ${isImageDoc() ? 'Bewaar als PDF om de tekst mee te bewaren.' : 'Na Bewaar is het bestand doorzoekbaar.'} Herkennen maakt fouten: controleer belangrijke gegevens.`);
+    }
+    if (run.stopped || failed) offerOcr();
+  }
+
+  // De pagina waar hij mee bezig is, maakt hij nog af.
+  function cancelOcr() {
+    if (!ocr.run) return;
+    ocr.run.stopped = true;
+    els.ocrText.textContent = 'Stoppen na deze pagina…';
+  }
+
+  // Lees één pagina zoals die nu in beeld staat, zodat een zijwaartse scan na draaien goed gaat.
+  async function ocrPage(file, e) {
+    const rotation = e.rotation;
+    const page = await file.pdf.getPage(e.pageIndex + 1);
+    const total = (page.rotate + rotation) % 360;
+    const unit = page.getViewport({ scale: 1, rotation: total });
+    let scale = file.image ? Math.max(file.image.w, file.image.h) / Math.max(unit.width, unit.height) : OCR_DPI / 72;
+    scale = Math.min(scale, Math.sqrt(MAX_OCR_PIXELS / (unit.width * unit.height)));
+    const vp = page.getViewport({ scale, rotation: total });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(vp.width));
+    canvas.height = Math.max(1, Math.round(vp.height));
+    await page.render({ canvas, viewport: vp }).promise;
+    const existing = (await pageText(e)).items.filter((it) => it.str.trim()).map((it) => itemRect(it, 0, it.str.length));
+    const lines = await recognize(canvas);
+    canvas.width = canvas.height = 0;
+    const at = { rotation, w: e.w, h: e.h }, rot = (360 - rotation) % 360;
+    return lines.map((line) => line.map((w) => ({
+      text: w.text, rot, ...mapRect(v2b, at, { x: w.x / scale, y: w.y / scale, w: w.w / scale, h: w.h / scale }),
+    })).filter((w) => {   // wat al echte tekst is (een stempel), niet nog eens toevoegen
+      const x = w.x + w.w / 2, y = w.y + w.h / 2;
+      return !existing.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+    })).filter((line) => line.length);
   }
 
   async function loadFile(file) {
@@ -2273,6 +2423,10 @@ import {
     if (!force && state.dirty && !confirm('Je wijzigingen zijn nog niet bewaard. Toch sluiten?')) return;
     stopCrop();
     stopRedacting();
+    if (ocr.run) { ocr.run.stopped = true; ocr.run = null; }
+    ocr.check++;
+    ocr.dismissed = false;
+    els.ocrBar.hidden = true;
     for (const e of state.entries) e.alive = false;
     for (const e of byId.values()) { e.alive = false; thumbObs.unobserve(e.thumbEl); viewObs.unobserve(e.viewEl); }
     for (const f of state.files.values()) {
@@ -2412,10 +2566,8 @@ import {
     }
   }
 
-  // Teken een handtekening of tekstvak op een pagina. p = eigen draaiing van de pagina (zonder onze extra draaiing).
-  async function drawAnno(out, page, p, it, font, images) {
-    if (it.type === 'redact') return;   // zie redactPages
-    const { degrees, rgb } = PDFLib;
+  // Zet plekken in een vak (basisruimte) om naar PDF-coördinaten. p = eigen draaiing van de pagina (zonder onze extra draaiing).
+  function placer(page, p, it) {
     const box = page.getCropBox();
     const x0 = box.x, y0 = box.y, W = box.width, H = box.height;
     // basisruimte (linksboven, y omlaag) -> PDF-coördinaten (linksonder, y omhoog)
@@ -2436,6 +2588,33 @@ import {
       const ux = lx - cw / 2, uy = ch / 2 - ly;
       return [cx + ux * cos - uy * sin, cy + ux * sin + uy * cos];
     };
+    return { local, theta, cw, ch };
+  }
+
+  // Herkende tekst onzichtbaar over de scan leggen: te zoeken, te selecteren en voor te lezen.
+  function drawOcr(page, p, lines, font) {
+    const { degrees, pushGraphicsState, popGraphicsState, setTextRenderingMode, setCharacterSqueeze, TextRenderingMode } = PDFLib;
+    page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible));
+    for (const line of lines) {
+      line.forEach((w, i) => {
+        const { local, theta, cw, ch } = placer(page, p, w);
+        const size = ch / (OCR_ASCENT + 0.22);
+        const text = winAnsi(font, w.text);
+        const width = font.widthOfTextAtSize(text, size);
+        if (!width || !size) return;
+        const [x, y] = local(0, ch - 0.22 * size);
+        page.pushOperators(setCharacterSqueeze(100 * cw / width));   // even breed als het woord op de scan
+        page.drawText(i < line.length - 1 ? text + ' ' : text, { x, y, size, font, rotate: degrees(theta) });
+      });
+    }
+    page.pushOperators(popGraphicsState());
+  }
+
+  // Teken een handtekening of tekstvak op een pagina.
+  async function drawAnno(out, page, p, it, font, images) {
+    if (it.type === 'redact') return;   // zie redactPages
+    const { degrees, rgb } = PDFLib;
+    const { local, theta, cw, ch } = placer(page, p, it);
     if (it.type === 'sig') {
       let img = images.get(it.src);
       if (!img) { img = await out.embedPng(it.src); images.set(it.src, img); }
@@ -2553,7 +2732,9 @@ import {
       const source = rec.formValues.size ? await fillForm(rec, formIssues) : rec.lib;
       copied.set(fileId, await out.copyPages(source, indices));
     }
-    const needsFont = state.entries.some((e) => e.annos.some((it) => it.type === 'text'));
+    // Op een gelakte pagina komt geen herkende tekst: die pagina wordt een plaatje, juist om niets achter te laten.
+    const ocrLines = (e) => (e.annos.some((it) => it.type === 'redact') ? null : (state.files.get(e.fileId).ocr || new Map()).get(e.pageIndex));
+    const needsFont = state.entries.some((e) => (ocrLines(e) || []).length || e.annos.some((it) => it.type === 'text'));
     const font = needsFont ? await out.embedFont(StandardFonts.Helvetica) : null;
     const images = new Map();
     const cursor = new Map();
@@ -2564,6 +2745,7 @@ import {
       const ownRotation = (((page.getRotation().angle || 0) % 360) + 360) % 360;
       if (e.rotation) page.setRotation(degrees((ownRotation + e.rotation) % 360));
       out.addPage(page);
+      if ((ocrLines(e) || []).length) drawOcr(page, ownRotation, ocrLines(e), font);
       for (const it of e.annos) await drawAnno(out, page, ownRotation, it, font, images);
     }
     const redacted = hasRedactions();
@@ -3023,6 +3205,9 @@ import {
   els.btnRedact.addEventListener('click', () => { if (isRedacting()) stopRedacting(); else startRedacting(); });
   els.btnRedactDone.addEventListener('click', stopRedacting);
   els.btnRedactHits.addEventListener('click', redactHits);
+  els.btnOcr.addEventListener('click', () => { if (ocr.run) cancelOcr(); else startOcr(); });
+  els.btnOcrSearch.addEventListener('click', () => startOcr(true));
+  els.btnOcrClose.addEventListener('click', () => { if (ocr.run) cancelOcr(); ocr.dismissed = true; els.ocrBar.hidden = true; });
   els.btnCrop.addEventListener('click', startCrop);
   els.btnCropOk.addEventListener('click', applyCrop);
   els.btnCropCancel.addEventListener('click', stopCrop);
@@ -3060,8 +3245,10 @@ import {
     if ([...state.files.values()].some((f) => f.formValues.size) || state.entries.some((e) => e.annos.length)) return 'ingevuld';
     if (new Set(state.entries.map((e) => e.fileId)).size > 1) return 'samengevoegd';
     if (state.entries.some((e) => isCropped(state.files.get(e.fileId)))) return 'bijgesneden';
+    if (hasOcr()) return 'doorzoekbaar';
     return 'bewerkt';
   }
+  const hasOcr = () => state.entries.some((e) => ((state.files.get(e.fileId).ocr || new Map()).get(e.pageIndex) || []).length);
   const isCropped = (f) => !!f.image && f.id !== f.root;
   // De originele naam blijft altijd staan; je kiest alleen wat erachter komt.
   const returnBase = () => link.bron || 'Document';
@@ -3078,6 +3265,7 @@ import {
     els.returnBase.title = `${returnBase()}.${docExt()}`;
     els.chipCrop.hidden = !state.entries.some((e) => state.files.get(e.fileId).image);
     els.chipRedact.hidden = !hasRedactions();
+    els.chipOcr.hidden = !hasOcr();
     els.returnName.value = suggestedSuffix();
     els.returnHint.textContent = `Het resultaat komt als nieuwe bijlage bij ${link.label}. Het origineel blijft bewaard.`;
     markSuffixChips();

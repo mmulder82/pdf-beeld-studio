@@ -9,6 +9,7 @@ Een eenvoudige webtool om PDF-bestanden samen te voegen, te ondertekenen en in t
 - Met **Tekst** vul je een PDF in, ook als het geen echt formulier is. Echte formuliervelden kun je direct invullen.
 - Een **plaatje** (JPG, PNG of WebP) snijd je bij en bewaar je weer als plaatje. Of je voegt het als pagina toe aan een PDF.
 - Met **Lakken** maak je gegevens zwart. Wat eronder stond, zit daarna echt niet meer in het bewaarde bestand.
+- Met **Tekst herkennen** (OCR) maak je een scan doorzoekbaar.
 - Met **Zoeken** vind je tekst in alle pagina's, ook als je meerdere PDF's hebt samengevoegd.
 - Met **Bewaar** werk je het originele bronbestand bij, net als in Voorvertoning (in Edge en Chrome). Met **Bewaar als…** maak je een nieuw bestand.
 
@@ -35,6 +36,7 @@ Alles gebeurt in je eigen browser. Bestanden worden nergens naartoe geüpload.
 | Handtekening of tekst verwijderen | Selecteren en Delete, of ✕ |
 | Formulier invullen | Klik in de lichtblauwe velden |
 | Lakken | **Lakken** en sleep over wat weg moet. Of zoek een naam en klik op **Lak alle resultaten** |
+| Scan doorzoekbaar maken | Open de scan en klik boven de pagina op **Herken tekst** |
 | Zoeken | **Zoeken** of Ctrl/⌘+F. Enter gaat naar het volgende resultaat, Shift+Enter naar het vorige, Esc sluit |
 | Bewaren in het origineel | **Bewaar** of Ctrl/⌘+S |
 | Bewaren als nieuw bestand | **Bewaar als…** of Ctrl/⌘+Shift+S |
@@ -58,7 +60,7 @@ Open een plaatje en klik op **Bijsnijden**. Trek een kader over het deel dat je 
 
 Klik op **Lakken** en sleep een vlak over wat weg moet. Klik daarna op **Klaar**. Een vlak kun je nog verplaatsen, groter of kleiner maken en met ✕ of Delete verwijderen. Ga je er met de muis overheen, dan zie je vaag wat eronder staat.
 
-Staat een naam op meer plekken? Zoek hem met **Zoeken** en klik op **Lak alle resultaten**. Het zoeken vindt geen tekst in een scan en geen andere schrijfwijzen, dus loop het document altijd zelf na.
+Staat een naam op meer plekken? Zoek hem met **Zoeken** en klik op **Lak alle resultaten**. Laat bij een scan eerst de tekst herkennen. Het zoeken vindt geen andere schrijfwijzen, en het herkennen kan een woord missen, dus loop het document altijd zelf na.
 
 - **Een gelakte pagina wordt een plaatje.** Alleen dan is zeker dat er niets onder het zwart achterblijft. De tekst van die pagina is daarna niet meer te selecteren, te doorzoeken of voor te lezen door een schermlezer. Pagina's zonder zwarte vlakken blijven gewone tekst.
 - **Titel, auteur en onderwerp** van het bronbestand gaan niet mee, want ook daar kan een naam in staan. Kijk zelf of er een naam in de bestandsnaam staat.
@@ -92,7 +94,19 @@ Klik op **Zoeken** of druk op Ctrl/⌘+F en typ een woord of een stuk van een zi
 - Een woord dat aan het eind van een regel is afgebroken, wordt ook gevonden.
 - Er wordt ook gezocht in de tekst die je zelf hebt toegevoegd en in ingevulde formuliervelden.
 - De markeringen zijn alleen om te zoeken en komen niet in het bewaarde bestand.
-- Een scan is een plaatje. Daarin kan de tool alleen zoeken als de scanner er een tekstlaag aan heeft toegevoegd. De tool meldt het als er pagina's zonder doorzoekbare tekst zijn.
+- Een scan is een plaatje. Laat daarvan eerst de tekst herkennen. De app meldt het als er pagina's zonder doorzoekbare tekst zijn.
+
+## Tekst herkennen in scans
+
+Open je een PDF met gescande pagina's, dan staat er boven de pagina een balk met **Herken tekst**. Daarna kun je in de scan zoeken en **Lak alle resultaten** gebruiken. Na **Bewaar** is het bestand ook in andere programma's te doorzoeken, en kan Markdown Studio de tekst omzetten.
+
+- Het herkennen gebeurt **op je eigen computer**. De scan gaat nergens naartoe.
+- Het werkt voor Nederlandse, getypte tekst. Handschrift lukt niet.
+- **Herkennen maakt fouten**, vooral bij een onduidelijke scan. Controleer belangrijke gegevens, zoals namen en bedragen.
+- Ligt een pagina op zijn kant of op zijn kop, draai hem dan eerst recht.
+- De scan zelf verandert niet. De tekst komt er onzichtbaar overheen.
+- Een gelakte pagina krijgt bij het bewaren geen herkende tekst, zodat er niets onder het zwart achterblijft.
+- Voor een los plaatje: open de zoekbalk met Ctrl/⌘+F, zoek een woord en klik op **Herken tekst**. Bewaar daarna als PDF.
 
 ## Opslaan naar het originele bestand
 
@@ -135,8 +149,9 @@ De tool bestaat uit deze bestanden:
 index.html     de pagina
 app.js         de werking
 beeld.js       plaatjes lezen, omzetten en bijsnijden
+ocr.js         tekst herkennen in scans
 app.css        de opmaak
-lib/           pdf.js en pdf-lib (zie lib/VERSIES.md)
+lib/           pdf.js, pdf-lib en Tesseract (zie lib/VERSIES.md)
 manifest.webmanifest, sw.js, icons/   voor de losse app
 .nojekyll      zorgt dat GitHub de bestanden ongewijzigd publiceert
 README.md      deze uitleg
@@ -148,14 +163,14 @@ README.md      deze uitleg
 4. Kies bij **Source** voor **Deploy from a branch**, branch **main**, map **/ (root)**, en klik op **Save**.
 5. Na een minuut staat de tool op `https://<gebruikersnaam>.github.io/pdf-beeld-studio/`.
 
-**Bij elke nieuwe versie:** verhoog het nummer achter `?v=` bij `app.css` en `app.js` in `index.html`, en bij `beeld.js` bovenin `app.js`. Browsers bewaren bestanden een tijdje; door het nieuwe nummer halen ze meteen de nieuwe versie op.
+**Bij elke nieuwe versie:** verhoog het nummer achter `?v=` bij `app.css` en `app.js` in `index.html`, en bij `beeld.js` en `ocr.js` bovenin `app.js`. Browsers bewaren bestanden een tijdje; door het nieuwe nummer halen ze meteen de nieuwe versie op.
 
 Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de tool moet via een webadres (https) worden geopend.
 
 ## Veiligheid
 
 - **Niets verlaat de computer.** Er is geen server, geen upload, geen analytics en geen opslag in de browser.
-- **Geen externe servers.** pdf.js en pdf-lib staan in de map `lib` op dezelfde website. Ze zijn ongewijzigd overgenomen uit de officiële npm-pakketten en gecontroleerd tegen de hash die npm publiceert (zie `lib/VERSIES.md`).
+- **Geen externe servers.** pdf.js, pdf-lib en Tesseract staan in de map `lib` op dezelfde website. Ze zijn ongewijzigd overgenomen uit de officiële npm-pakketten en gecontroleerd tegen de hash die npm publiceert (zie `lib/VERSIES.md`).
 - **Content-Security-Policy.** De pagina mag alleen code, lettertypen en gegevens van de eigen website laden en geen verbinding maken met andere servers. GitHub Pages kan geen beveiligingsheaders meesturen, dus de regels staan in een meta-tag. Die geldt voor de pagina zelf, niet voor de achtergrondworker van pdf.js; dat is ongewijzigde code van Mozilla, van deze eigen website.
 - **Scripts in PDF's worden niet uitgevoerd.** pdf.js tekent alleen de pagina's. Het onderdeel om PDF-scripts uit te voeren is bewust niet meegeleverd.
 - **Scripts gaan er bij het bewaren uit.** JavaScript, het starten van programma's, het versturen van formulieren en andere actieve onderdelen worden uit het resultaat verwijderd. Gewone links naar een webadres of naar een pagina blijven werken. Zit er een script vast aan een link, dan gaat de hele link eruit.
@@ -173,6 +188,7 @@ Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de
 
 - [pdf.js](https://mozilla.github.io/pdf.js/) 6.5.438 voor de miniaturen en de paginaweergave.
 - [pdf-lib](https://pdf-lib.js.org/) 1.17.1 om de pagina's samen te voegen.
+- [Tesseract](https://github.com/tesseract-ocr/tesseract), via [tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0, om tekst in scans te herkennen. Wordt pas geladen als je het gebruikt.
 - pdf.js 6 gebruikt nieuwe browserfuncties: gebruik een actuele versie van Edge, Chrome, Firefox of Safari.
 
 ## Testen

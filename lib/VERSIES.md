@@ -6,6 +6,9 @@ Deze bestanden komen ongewijzigd uit de officiële npm-pakketten. De pakketten z
 | --- | --- | --- | --- | --- |
 | `pdfjs-dist/` | [pdfjs-dist](https://www.npmjs.com/package/pdfjs-dist) (Mozilla pdf.js) | 6.5.438 | Apache-2.0 | `sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==` |
 | `pdf-lib/` | [pdf-lib](https://www.npmjs.com/package/pdf-lib) | 1.17.1 | MIT | `sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==` |
+| `tesseract/` | [tesseract.js](https://www.npmjs.com/package/tesseract.js) | 7.0.0 | Apache-2.0 | `sha512-exPBkd+z+wM1BuMkx/Bjv43OeLBxhL5kKWsz/9JY+DXcXdiBjiAch0V49QR3oAJqCaL5qURE0vx9Eo+G5YE7mA==` |
+| `tesseract/` | [tesseract.js-core](https://www.npmjs.com/package/tesseract.js-core) | 7.0.0 | Apache-2.0 | `sha512-WnNH518NzmbSq9zgTPeoF8c+xmilS8rFIl1YKbk/ptuuc7p6cLNELNuPAzcmsYw450ca6bLa8j3t0VAtq435Vw==` |
+| `tesseract/` | [@tesseract.js-data/nld](https://www.npmjs.com/package/@tesseract.js-data/nld) (taalbestand Nederlands) | 1.0.0 | MIT | `sha512-Fq9TDxewYAw3YBLqLYEu3rziNUHq0F1NnnM49vI0E5o6S2oKcirhTumGvv8ws088+li1llyKXT9nfrHuxxetHQ==` |
 
 ## Welke bestanden
 
@@ -13,6 +16,7 @@ Deze bestanden komen ongewijzigd uit de officiële npm-pakketten. De pakketten z
 - `pdfjs-dist/standard_fonts/`: standaardlettertypen voor PDF's waarin het lettertype niet is ingesloten.
 - `pdfjs-dist/wasm/`: decoders voor JPEG 2000 en JBIG2 (veel gebruikt in scans) en voor kleurbeheer.
 - `pdf-lib/dist/pdf-lib.esm.min.js`: samenvoegen en bewaren.
+- `tesseract/`: tekst herkennen in scans. `tesseract.esm.min.js` en `worker.min.js` uit tesseract.js, `tesseract-core-simd-lstm.wasm.js` uit tesseract.js-core en `nld.traineddata.gz` uit de map `4.0.0_best_int`.
 
 Bewust weggelaten: `quickjs-eval` (scripts in PDF's uitvoeren), de `cmaps` (alleen nodig voor de weergave van sommige Aziatische tekst) en de viewer van pdf.js.
 
