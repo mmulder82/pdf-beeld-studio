@@ -62,7 +62,8 @@ test('PDF vanaf de computer: openen, en Bewaar werkt het origineel bij', async (
   await page.waitForFunction(async () => {
     const f = await (await (await navigator.storage.getDirectory()).getFileHandle('contract.pdf')).getFile();
     const { PDFDocument } = await import('/lib/pdf-lib/dist/pdf-lib.esm.min.js');
-    return (await PDFDocument.load(await f.arrayBuffer()).catch(() => null))?.getPageCount() === 1;
+    // Tijdens het wegschrijven is het bestand even niet leesbaar: dan bij de volgende ronde opnieuw kijken.
+    return (await f.arrayBuffer().then((b) => PDFDocument.load(b)).catch(() => null))?.getPageCount() === 1;
   }, null, { timeout: 8000 });
   await context.close();
 });
