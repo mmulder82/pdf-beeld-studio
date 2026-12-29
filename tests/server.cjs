@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
-    '.png': 'image/png', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.json': 'application/json' };
+    '.png': 'image/png', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 module.exports = () => new Promise((resolve) => {
     const server = http.createServer((req, res) => {

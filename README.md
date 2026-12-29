@@ -117,6 +117,16 @@ De [Informatiemanagement-tool](https://mmulder82.github.io/informatiemanagement-
 - De koppeling werkt alleen tussen tools op **hetzelfde websiteadres**, bijvoorbeeld `https://<gebruikersnaam>.github.io/pdf-beeld-studio/` en `https://<gebruikersnaam>.github.io/informatiemanagement-tool/`. Berichten van andere websites of van andere vensters dan het venster dat deze tool opende, worden genegeerd. Zo kan geen andere website je een PDF laten ondertekenen en het resultaat ophalen.
 - De bestanden gaan rechtstreeks van het ene tabblad naar het andere, in je eigen browser. Er wordt niets geüpload.
 
+## Als losse app installeren
+
+- **Edge of Chrome**: open de app en klik op het installatie-icoon in de adresbalk. In Edge kan het ook via het menu, onder **Apps**. De app krijgt een eigen venster en een eigen icoon in de Dock of de taakbalk.
+- **Safari**: kies **Archief → Voeg toe aan Dock**. Bestanden openen vanuit Finder werkt daar niet.
+
+Na het installeren in Edge of Chrome:
+
+- Klik in Finder of Verkenner met de rechtermuisknop op een PDF of plaatje en kies **Open met → PDF & Beeld Studio**. De eerste keer vraagt de browser of dat mag. Elk bestand krijgt een eigen venster, en **Bewaar** werkt het origineel bij. Selecteer je meerdere PDF's, dan worden ze achter elkaar gezet.
+- De app werkt ook zonder internet. Met internet krijg je altijd de nieuwste versie. Alleen bestanden van de app zelf worden bewaard, nooit je documenten.
+
 ## Op GitHub Pages zetten
 
 De tool bestaat uit deze bestanden:
@@ -127,6 +137,7 @@ app.js         de werking
 beeld.js       plaatjes lezen, omzetten en bijsnijden
 app.css        de opmaak
 lib/           pdf.js en pdf-lib (zie lib/VERSIES.md)
+manifest.webmanifest, sw.js, icons/   voor de losse app
 .nojekyll      zorgt dat GitHub de bestanden ongewijzigd publiceert
 README.md      deze uitleg
 ```
