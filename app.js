@@ -3,7 +3,7 @@
 import {
   IMAGE_ACCEPT, canWriteWebp, createCropper, encodeImage, extOf, isImageFile, mimeOf, pageSize, readImage, saveExt,
   stripImageExt, unrotateRect,
-} from './beeld.js?v=2026-12-23b';   // versie gelijk houden aan index.html
+} from './beeld.js?v=2026-12-29';   // versie gelijk houden aan index.html
 
 (async () => {
   'use strict';
@@ -3173,5 +3173,20 @@ import {
     // Laat alleen een venster op precies dit websiteadres weten dat de tool klaar is.
     try { linkOpener().postMessage({ type: 'pdftool:klaar', versie: 1 }, link.origin); } catch (_) { /* negeer */ }
   }
+
+  /* ---------------- Als losse app ----------------
+     Geïnstalleerd in Edge of Chrome kan de computer bestanden rechtstreeks met deze app openen ("Open met").
+     Bewaar werkt dan het origineel bij, net als na het openen met de bestandskiezer. */
+  if ('launchQueue' in window) {
+    window.launchQueue.setConsumer(({ files }) => {
+      if (!files || !files.length) return;
+      addFiles(Promise.all(files.map(async (h) => {
+        try { const f = await h.getFile(); fileHandles.set(f, h); return f; } catch (_) { return null; }
+      })).then((list) => list.filter(Boolean)));
+    });
+  }
   updateToolbar();
 })();
+
+// Ook zonder internet te openen (zie sw.js)
+if ('serviceWorker' in navigator && window.self === window.top) navigator.serviceWorker.register('sw.js').catch((err) => console.error(err));
