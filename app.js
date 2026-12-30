@@ -3,8 +3,8 @@
 import {
   IMAGE_ACCEPT, canWriteWebp, createCropper, encodeImage, extOf, isImageFile, mimeOf, pageSize, readImage, saveExt,
   stripImageExt, unrotateRect,
-} from './beeld.js?v=1.8.0';   // versie gelijk houden aan index.html
-import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.0';
+} from './beeld.js?v=1.8.1';   // versie gelijk houden aan index.html
+import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.1';
 
 (async () => {
   'use strict';
