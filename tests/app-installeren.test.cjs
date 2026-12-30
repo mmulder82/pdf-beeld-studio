@@ -80,3 +80,38 @@ test('werkt zonder internet', async () => {
   assert.ok(await page.isHidden('#loadError'));
   await context.close();
 });
+
+test('koppeling zonder window.opener, zoals in de geïnstalleerde app', async () => {
+  const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1400, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(server.url);
+  const id = 'a'.repeat(32);
+  await page.evaluate(async (kenmerk) => {
+    const { PDFDocument } = await import('/lib/pdf-lib/dist/pdf-lib.esm.min.js');
+    const doc = await PDFDocument.create(); doc.addPage([400, 500]);
+    const bytes = (await doc.save()).slice().buffer;
+    const naam = 'im-koppeling-' + kenmerk;
+    const kanaal = new BroadcastChannel(naam);
+    navigator.locks.request(naam, () => new Promise((los) => { window.laatLos = los; }));
+    window.uitkomst = new Promise((klaar) => {
+      kanaal.onmessage = ({ data }) => {
+        if (data.type === 'pdftool:klaar') kanaal.postMessage({ type: 'im:open', versie: 1, sessie: 's', label: 'Test', modus: 'nieuw', bestanden: [{ naam: 'Contract.pdf', bytes }] });
+        else if (data.type === 'pdftool:resultaat') {
+          klaar([data.naam, String.fromCharCode(...new Uint8Array(data.bytes, 0, 5))]);
+          kanaal.postMessage({ type: 'im:ontvangen', versie: 1, sessie: 's', ok: true, bestandsnaam: data.naam });
+        }
+      };
+    });
+  }, id);
+  const [tab] = await Promise.all([context.waitForEvent('page'), page.evaluate((k) => { window.open('./#koppeling=' + k, '_blank', 'noopener'); }, id)]);
+  await tab.click('#btnReturn:not([disabled])');
+  await tab.click('#btnReturnOk');
+  assert.deepEqual(await page.evaluate(() => window.uitkomst), ['Contract - bewerkt.pdf', '%PDF-']);
+  await tab.waitForFunction(() => /toegevoegd bij/.test(document.body.innerText));
+  // Is de andere tool dicht, dan zegt de app dat meteen
+  await page.evaluate(() => window.laatLos());
+  await tab.click('#btnReturn:not([disabled])');
+  await tab.waitForFunction(() => /is gesloten/.test(document.body.innerText));
+  assert.equal(await tab.evaluate(() => document.getElementById('returnDialog').open), false);
+  await context.close();
+});

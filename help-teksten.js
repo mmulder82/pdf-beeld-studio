@@ -110,7 +110,7 @@ Een certificaat of digitale handtekening die al in de PDF zat, is na het bewaren
       { id: 'koppeling', groep: 'Bewaren', titel: 'Bijlagen uit de Informatiemanagement-app', tekst: `
 Klik in de Informatiemanagement-app achter een PDF of plaatje op **Openen in PDF & Beeld Studio**. Ben je klaar, klik dan hier op **Terugzetten**. Je kiest een toevoeging aan de naam, zoals “ondertekend”.
 
-Het resultaat komt als nieuwe bijlage terug. Het origineel verandert niet. Laat het tabblad van de Informatiemanagement-app wel open.` },
+Het resultaat komt als nieuwe bijlage terug. Het origineel verandert niet. Heb je PDF & Beeld Studio als losse app geïnstalleerd, dan opent het bestand in die app. Laat de Informatiemanagement-app wel open.` },
       { id: 'installeren', groep: 'Handig om te weten', titel: 'Installeren als losse app', tekst: `
 - **Edge of Chrome**: klik op het installatie-icoon in de adresbalk. De app krijgt een eigen venster en icoon.
 - **Safari**: kies **Archief** en dan **Voeg toe aan Dock**.
@@ -120,6 +120,7 @@ Daarna open je in Edge en Chrome bestanden met de rechtermuisknop: **Open met** 
 | Wat je ziet | Wat je kunt doen |
 | Een knop reageert niet of de app vraagt om een breder venster | Maak het venster breder. Ondertekenen, tekst en lakken werken niet in een smal venster. |
 | Het bestand wil niet open | Kijk of er een wachtwoord op zit en haal dat er eerst af. |
+| Een bijlage opent in een tabblad, niet in de geïnstalleerde app | Ga in Edge naar **edge://apps**, kies **Details** bij PDF & Beeld Studio en zet het openen van links in de app aan. |
 | **Bewaar** maakt een download | Je browser kan het origineel niet bijwerken. Gebruik Edge of Chrome. |
 | Zoeken vindt niets | Het is waarschijnlijk een scan. Klik op **Herken tekst**. |
 | Een teken wordt een vraagteken | Tekst die je toevoegt, kan alleen West-Europese letters bevatten. |` },
