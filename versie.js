@@ -1,6 +1,10 @@
 // Versienummer en wat er per versie nieuw is. Bij elke nieuwe versie: zet hem hier bovenaan en geef
 // hetzelfde nummer aan elke ?v= in index.html en bovenin app.js (een test controleert dat).
 const CHANGELOG = [
+  { version: '1.8.0', datum: '2026-12-30', items: [
+    'Er is nu een help. Klik rechtsboven op het vraagteken of druk op F1. De help opent bij wat je aan het doen bent, en je kunt erin zoeken.',
+    'Op een smal scherm en op een telefoon vallen er geen knoppen meer buiten beeld.',
+  ] },
   { version: '1.7.0', datum: '2026-12-30', items: [
     'Je ziet nu linksonder welke versie van PDF & Beeld Studio je gebruikt. Klik op het nummer om te lezen wat er nieuw is.',
   ] },

@@ -7,6 +7,8 @@ const BESTANDEN = [
   'app.css',
   'app.js',
   'beeld.js',
+  'help-teksten.js',
+  'help.js',
   'icons/app-192.png',
   'icons/app-512.png',
   'icons/app-maskable-512.png',

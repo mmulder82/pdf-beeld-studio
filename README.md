@@ -38,6 +38,7 @@ Alles gebeurt in je eigen browser. Bestanden worden nergens naartoe geüpload.
 | Lakken | **Lakken** en sleep over wat weg moet. Of zoek een naam en klik op **Lak alle resultaten** |
 | Scan doorzoekbaar maken | Open de scan en klik boven de pagina op **Herken tekst** |
 | Zoeken | **Zoeken** of Ctrl/⌘+F. Enter gaat naar het volgende resultaat, Shift+Enter naar het vorige, Esc sluit |
+| Help | Het vraagteken rechtsboven, of F1 |
 | Bewaren in het origineel | **Bewaar** of Ctrl/⌘+S |
 | Bewaren als nieuw bestand | **Bewaar als…** of Ctrl/⌘+Shift+S |
 
@@ -151,6 +152,8 @@ app.js         de werking
 beeld.js       plaatjes lezen, omzetten en bijsnijden
 ocr.js         tekst herkennen in scans
 versie.js      versienummer en wat er per versie nieuw is
+help-teksten.js  de teksten van de help
+help.js        het helpvenster, gelijk aan dat van Markdown Studio
 app.css        de opmaak
 lib/           pdf.js, pdf-lib en Tesseract (zie lib/VERSIES.md)
 manifest.webmanifest, sw.js, icons/   voor de losse app
@@ -168,6 +171,7 @@ README.md      deze uitleg
 
 1. Zet de versie met datum en uitleg bovenaan in `versie.js`. Een nieuwe functie verhoogt het middelste nummer, een verbetering of herstel het laatste.
 2. Zet hetzelfde nummer achter elke `?v=` in `index.html` en bovenin `app.js`. Browsers bewaren bestanden een tijdje; door het nieuwe nummer halen ze meteen de nieuwe versie op. Een test controleert of alles gelijk is.
+3. Is er een functie bij gekomen of veranderd, werk dan ook `help-teksten.js` bij.
 
 Je ziet het nummer in de app linksonder, op het beginscherm en onder de miniaturen. Klik erop voor wat er nieuw is.
 

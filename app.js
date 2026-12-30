@@ -3,8 +3,8 @@
 import {
   IMAGE_ACCEPT, canWriteWebp, createCropper, encodeImage, extOf, isImageFile, mimeOf, pageSize, readImage, saveExt,
   stripImageExt, unrotateRect,
-} from './beeld.js?v=1.7.0';   // versie gelijk houden aan index.html
-import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.7.0';
+} from './beeld.js?v=1.8.0';   // versie gelijk houden aan index.html
+import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.0';
 
 (async () => {
   'use strict';
@@ -3118,7 +3118,7 @@ import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.7.0';
     const inField = ev.target instanceof HTMLElement && (ev.target.matches('input, textarea, select') || ev.target.isContentEditable);
     const hasDoc = state.entries.length > 0;
 
-    if (els.sigDialog.open || els.pinDialog.open || els.returnDialog.open || els.formatDialog.open || $('versionDialog').open) return;   // de dialogen regelen hun eigen toetsen
+    if (document.querySelector('dialog[open]')) return;   // de dialogen regelen hun eigen toetsen
     if (crop) {
       if (mod && ['s', 'o', 'z', 'y', 'a'].includes(key.toLowerCase()) && !inField) { ev.preventDefault(); return; }
       if (inField || mod) return;
