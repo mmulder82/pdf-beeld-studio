@@ -398,7 +398,13 @@ select.field-ctl{padding:0}
 .version-list ul{margin:0;padding-left:18px;font-size:14px}
 .version-list li + li{margin-top:4px}
 
-/* Help */
+/* Help. De knop is gelijk aan die in de Informatiemanagement-app. */
+.help-button { flex: none; width: 30px; height: 30px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%; background: rgba(120, 120, 128, 0.12); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; line-height: 1; cursor: pointer; }
+.help-button:hover { background: rgba(120, 120, 128, 0.2); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .help-button { background: rgba(120, 120, 128, 0.26); }
+    :root:not([data-theme="light"]) .help-button:hover { background: rgba(120, 120, 128, 0.36); }
+}
 .help-dialog { width: min(960px, calc(100vw - 32px)); height: min(760px, calc(100dvh - 32px)); max-height: none; }
 .help-dialog[open] { display: flex; flex-direction: column; }
 .help-head { display: flex; align-items: center; gap: 20px; }
