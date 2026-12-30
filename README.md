@@ -150,6 +150,7 @@ index.html     de pagina
 app.js         de werking
 beeld.js       plaatjes lezen, omzetten en bijsnijden
 ocr.js         tekst herkennen in scans
+versie.js      versienummer en wat er per versie nieuw is
 app.css        de opmaak
 lib/           pdf.js, pdf-lib en Tesseract (zie lib/VERSIES.md)
 manifest.webmanifest, sw.js, icons/   voor de losse app
@@ -163,7 +164,12 @@ README.md      deze uitleg
 4. Kies bij **Source** voor **Deploy from a branch**, branch **main**, map **/ (root)**, en klik op **Save**.
 5. Na een minuut staat de tool op `https://<gebruikersnaam>.github.io/pdf-beeld-studio/`.
 
-**Bij elke nieuwe versie:** verhoog het nummer achter `?v=` bij `app.css` en `app.js` in `index.html`, en bij `beeld.js` en `ocr.js` bovenin `app.js`. Browsers bewaren bestanden een tijdje; door het nieuwe nummer halen ze meteen de nieuwe versie op.
+**Bij elke nieuwe versie:**
+
+1. Zet de versie met datum en uitleg bovenaan in `versie.js`. Een nieuwe functie verhoogt het middelste nummer, een verbetering of herstel het laatste.
+2. Zet hetzelfde nummer achter elke `?v=` in `index.html` en bovenin `app.js`. Browsers bewaren bestanden een tijdje; door het nieuwe nummer halen ze meteen de nieuwe versie op. Een test controleert of alles gelijk is.
+
+Je ziet het nummer in de app linksonder, op het beginscherm en onder de miniaturen. Klik erop voor wat er nieuw is.
 
 Er is geen build-stap nodig. Lokaal dubbelklikken op `index.html` werkt niet; de tool moet via een webadres (https) worden geopend.
 

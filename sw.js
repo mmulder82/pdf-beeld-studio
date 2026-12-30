@@ -12,6 +12,7 @@ const BESTANDEN = [
   'icons/app-maskable-512.png',
   'icons/apple-touch-icon.png',
   'ocr.js',
+  'versie.js',
   'lib/pdf-lib/dist/pdf-lib.esm.min.js',
   'lib/pdfjs-dist/build/pdf.min.mjs',
   'lib/pdfjs-dist/build/pdf.worker.min.mjs',
