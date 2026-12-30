@@ -3,8 +3,8 @@
 import {
   IMAGE_ACCEPT, canWriteWebp, createCropper, encodeImage, extOf, isImageFile, mimeOf, pageSize, readImage, saveExt,
   stripImageExt, unrotateRect,
-} from './beeld.js?v=1.8.1';   // versie gelijk houden aan index.html
-import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.1';
+} from './beeld.js?v=1.8.2';   // versie gelijk houden aan index.html
+import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.2';
 
 (async () => {
   'use strict';
@@ -93,7 +93,7 @@ import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.1';
   };
   let nextFileId = 1, nextEntryId = 1, nextAnnoId = 1;
   // Koppeling met een andere tool op dit websiteadres (zie onderaan).
-  const link = { active: false, wacht: 0, origin: location.origin, sessie: null, label: '', busy: false, bron: '' };
+  const link = { active: false, wacht: 0, sessie: null, label: '', busy: false, bron: '' };
   const byEl = new WeakMap();
   const byId = new Map();
 
@@ -3221,13 +3221,29 @@ import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.1';
 
   /* ---------------- Koppeling met een andere tool op dit websiteadres ----------------
      Een tool op hetzelfde adres (bijvoorbeeld de Informatiemanagement-tool) opent deze pagina met
-     #koppeling in een nieuw tabblad en stuurt er PDF's of plaatjes naartoe. "Terugzetten" stuurt het resultaat
-     terug. Alleen het venster dat dit tabblad opende én van precies dit websiteadres komt, wordt
-     vertrouwd; berichten van andere sites of vensters worden genegeerd. */
+     #koppeling=<kenmerk> in een nieuw tabblad of in de geïnstalleerde app, en stuurt er PDF's of plaatjes naartoe.
+     "Terugzetten" stuurt het resultaat terug. Berichten gaan over een BroadcastChannel met dat eenmalige, geheime
+     kenmerk in de naam: alleen vensters op precies dit websiteadres die het kennen, kunnen meepraten. Zolang de
+     andere tool open is, houdt die een Web Lock met dezelfde naam vast. Een Informatiemanagement-tool van vóór 4.72.3
+     opent #koppeling zonder kenmerk en praat via window.opener; dan telt alleen dat venster. */
   const MAX_LINK_FILES = 50;
 
-  function linkOpener() {
-    try { return window.opener && !window.opener.closed ? window.opener : null; } catch (_) { return null; }
+  let linkPeer = null; // { send(bericht), isOpen() }
+  function connectLink(onMessage) {
+    const id = (/^#koppeling=([\w-]{16,64})$/.exec(location.hash) || [])[1];
+    if (id) {
+      const name = 'im-koppeling-' + id;
+      const channel = new BroadcastChannel(name);
+      channel.onmessage = (ev) => onMessage(ev.data);
+      return {
+        send: (message) => channel.postMessage(message),
+        isOpen: async () => !navigator.locks || (await navigator.locks.query()).held.some((lock) => lock.name === name),
+      };
+    }
+    const opener = location.hash === '#koppeling' ? window.opener : null;
+    if (!opener) return null;
+    window.addEventListener('message', (ev) => { if (ev.source === opener && ev.origin === location.origin) onMessage(ev.data); });
+    return { send: (message) => opener.postMessage(message, location.origin), isOpen: async () => !opener.closed };
   }
 
   function updateLinkUi() {
@@ -3257,9 +3273,10 @@ import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.1';
     const v = cleanSuffix(els.returnName.value).toLowerCase();
     for (const b of els.returnSuffixes.querySelectorAll('.chip')) b.setAttribute('aria-pressed', String(v === b.dataset.suffix));
   }
-  function openReturnDialog() {
+  async function openReturnDialog() {
     if (!link.active || link.busy || !state.entries.length) return;
-    if (!linkOpener()) { toast('Het venster waaruit je dit bestand opende is gesloten. Bewaar het resultaat met Bewaar.', 'error'); return; }
+    if (!(await linkPeer.isOpen())) { toast('Het venster waaruit je dit bestand opende is gesloten. Bewaar het resultaat met Bewaar.', 'error'); return; }
+    if (els.returnDialog.open) return;
     finishEditing();
     els.returnBase.textContent = returnBase();
     els.returnBase.title = `${returnBase()}.${docExt()}`;
@@ -3293,16 +3310,16 @@ import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.1';
 
   async function returnResult() {
     if (!link.active || link.busy || !state.entries.length) return;
-    const opener = linkOpener();
-    if (!opener) { toast('Het venster waaruit je dit bestand opende is gesloten. Bewaar het resultaat met Bewaar.', 'error'); return; }
+    link.busy = true;
+    if (!(await linkPeer.isOpen())) { link.busy = false; toast('Het venster waaruit je dit bestand opende is gesloten. Bewaar het resultaat met Bewaar.', 'error'); return; }
     const name = docName(), ext = docExt();
     els.fileName.value = name;
-    link.busy = true; updateLinkUi();
+    updateLinkUi();
     setBusy(true, ext === 'pdf' ? 'PDF wordt gemaakt…' : 'Plaatje wordt gemaakt…');
     try {
       const { bytes, removed, formIssues } = await buildResult(name, ext);
       const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-      opener.postMessage({ type: 'pdftool:resultaat', versie: 1, sessie: link.sessie, naam: `${name}.${ext}`, bytes: buf }, link.origin, [buf]);
+      linkPeer.send({ type: 'pdftool:resultaat', versie: 1, sessie: link.sessie, naam: `${name}.${ext}`, bytes: buf });
       if (removed) toast(`Uit veiligheid ${removed === 1 ? 'is 1 script of actief onderdeel' : `zijn ${removed} scripts of actieve onderdelen`} uit het resultaat gehaald.`);
       if (formIssues.length) toast(`Deze formuliervelden konden niet worden ingevuld: ${formIssues.join(', ')}. Controleer het resultaat.`, 'error');
       // Wacht op de bevestiging; komt die niet, dan blijft "nog niet bewaard" staan.
@@ -3319,10 +3336,7 @@ import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.1';
     }
   }
 
-  function onLinkMessage(ev) {
-    const opener = linkOpener();
-    if (!opener || ev.source !== opener || ev.origin !== link.origin) return;
-    const d = ev.data;
+  function onLinkMessage(d) {
     if (!d || typeof d !== 'object' || d.versie !== 1) return;
     if (d.type === 'im:open') {
       if (typeof d.sessie !== 'string' || d.sessie.length > 100 || !Array.isArray(d.bestanden) || d.bestanden.length > MAX_LINK_FILES) return;
@@ -3356,11 +3370,8 @@ import { OCR_DPI, imageCoverage, recognize, stopOcr } from './ocr.js?v=1.8.1';
   }
 
   els.btnReturn.addEventListener('click', openReturnDialog);
-  if (location.hash === '#koppeling' && linkOpener()) {
-    window.addEventListener('message', onLinkMessage);
-    // Laat alleen een venster op precies dit websiteadres weten dat de tool klaar is.
-    try { linkOpener().postMessage({ type: 'pdftool:klaar', versie: 1 }, link.origin); } catch (_) { /* negeer */ }
-  }
+  linkPeer = connectLink(onLinkMessage);
+  if (linkPeer) linkPeer.send({ type: 'pdftool:klaar', versie: 1 });
 
   /* ---------------- Als losse app ----------------
      Geïnstalleerd in Edge of Chrome kan de computer bestanden rechtstreeks met deze app openen ("Open met").

@@ -1,6 +1,9 @@
 // Versienummer en wat er per versie nieuw is. Bij elke nieuwe versie: zet hem hier bovenaan en geef
 // hetzelfde nummer aan elke ?v= in index.html en bovenin app.js (een test controleert dat).
 const CHANGELOG = [
+  { version: '1.8.2', datum: '2026-12-30', items: [
+    'Open je een PDF of plaatje vanuit de Informatiemanagement-app, dan opent die in de geïnstalleerde app als je die hebt, en niet meer in een tabblad.',
+  ] },
   { version: '1.8.1', datum: '2026-12-30', items: [
     'De knop voor de help ziet er nu uit zoals in de Informatiemanagement-app.',
   ] },
